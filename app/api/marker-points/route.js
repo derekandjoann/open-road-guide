@@ -6,8 +6,8 @@ import { supabase } from '../../../lib/supabase';
 //
 // This route has its own path (no query string), so the CDN can cache it
 // safely: one copy serves every visitor for an hour, and the database is
-// asked again at most once an hour.
-export const revalidate = 3600;
+// asked again at most every six hours.
+export const revalidate = 21600;
 
 export async function GET() {
   const { data, error } = await supabase.rpc('markers_points');

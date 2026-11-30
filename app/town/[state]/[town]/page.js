@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../../lib/db';
 import MapView from '../../../../components/MapView';
 import { thumbImage } from '../../../../lib/images';
 import { snippet } from '../../../../lib/plainText';
@@ -13,12 +13,11 @@ import { shortName } from '../../../../lib/along';
 // The places and told historical markers filed under one town, with a map,
 // its county guide and the highways through it. Towns with fewer than 3
 // stops 404 (town_page returns null). Built on first request, refreshed hourly.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export async function generateStaticParams() {
   return [];
 }
 
-const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
 const BASE = 'https://openroadguide.com';
 const COLORS = { coral: '#FF6B6B', teal: '#4ECDC4', yellow: '#FFD93D', violet: '#9D4EDD', ink: '#1a1a2e', warmGray: '#666' };
@@ -27,7 +26,8 @@ const SERIF = "'Fraunces', Georgia, serif";
 const getTown = cache(async (state, town) => {
   if (!/^[a-z-]{2,40}$/.test(state) || !/^[a-z0-9-]{1,80}$/.test(town)) return null;
   const { data, error } = await supabase.rpc('town_page', { p_state_slug: state, p_town_slug: town });
-  if (error || !data || !data.town || !isTownName(data.town)) return null;
+  if (error) need({ error }, 'town page');
+  if (!data || !data.town || !isTownName(data.town)) return null;
   return data;
 });
 

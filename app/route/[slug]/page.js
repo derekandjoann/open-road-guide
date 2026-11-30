@@ -1,5 +1,7 @@
 import Link from 'next/link';
-import { createClient } from '@supabase/supabase-js';
+import { cache } from 'react';
+import { notFound } from 'next/navigation';
+import { db as supabase, need } from '../../../lib/db';
 import MapView from '../../../components/MapView';
 import { heroImage, hasHeroImage } from '../../../lib/images';
 import { snippet } from '../../../lib/plainText';
@@ -14,18 +16,14 @@ import InArticleAd from '../../../components/InArticleAd';
 // while still shipping fully server-rendered HTML and real per-route
 // <title>/<meta>/Open Graph tags (via generateMetadata) for crawlers.
 // Pages are built on a visitor's first request, then served from the cache
-// and rebuilt in the background at most once an hour, so a database edit
-// shows up within the hour with no deploy, and the database isn't asked
+// and rebuilt in the background at most once a day, so a database edit
+// shows up within a day with no deploy, and the database isn't asked
 // again on every view.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export async function generateStaticParams() {
   return [];
 }
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const toSlug = (s) =>
   s
@@ -144,19 +142,22 @@ function toPlainText(md) {
 
 // Server-rendered metadata. Title, description, Open Graph and canonical now
 // ship in the initial HTML instead of being injected client-side after load.
+// One read shared by the page and its metadata. A failed query throws (a slow
+// database no longer renders "Route not found" with a 200 status and caches
+// it); a route that really doesn't exist gets a real 404.
+const fetchRoute = cache(async (slug) =>
+  need(
+    await supabase.from('routes').select('*').eq('slug', slug).eq('published', true).maybeSingle(),
+    'route'
+  )
+);
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
 
-  const { data: route } = await supabase
-    .from('routes')
-    .select('name, seo_title, meta_description, short_description, hero_image_url, hero_image_public_id')
-    .eq('slug', slug)
-    .eq('published', true)
-    .maybeSingle();
+  const route = await fetchRoute(slug);
 
-  if (!route) {
-    return { title: { absolute: 'Route not found | Open Road Guide' } };
-  }
+  if (!route) notFound();
 
   const title = route.seo_title || `${route.name} | Open Road Guide`;
   const description =
@@ -182,36 +183,18 @@ export async function generateMetadata({ params }) {
 export default async function RoutePage({ params }) {
   const { slug } = await params;
 
-  // Fetch the route
-  const { data: route } = await supabase
-    .from('routes')
-    .select('*')
-    .eq('slug', slug)
-    .eq('published', true)
-    .maybeSingle();
+  const route = await fetchRoute(slug);
 
-  if (!route) {
-    return (
-      <main style={styles.main}>
-        <div style={styles.notFound}>
-          <h1 style={styles.notFoundTitle}>Route not found</h1>
-          <p>We couldn&apos;t find a route called &ldquo;{slug}&rdquo;.</p>
-          <Link href="/" prefetch={false} style={styles.link}>
-            ← Back to Open Road Guide
-          </Link>
-        </div>
-      </main>
-    );
-  }
+  if (!route) notFound();
 
   // Fetch the POIs in driving order
-  const { data: stopData } = await supabase
+  const stopData = need(await supabase
     .from('route_pois')
     .select(
       'order_index, notes, poi:pois(id, name, slug, tagline, description, nearest_city, nearest_highway, category, thumbnail_url, thumbnail_public_id, published, latitude, longitude, visit_duration)'
     )
     .eq('route_id', route.id)
-    .order('order_index', { ascending: true });
+    .order('order_index', { ascending: true }), 'route stops');
 
   const stops = (stopData || [])
     .filter((s) => s.poi && s.poi.published !== false)
@@ -224,13 +207,15 @@ export default async function RoutePage({ params }) {
   // marker with a page within half a mile of the traced line
   // (markers_along_route), so each drive lists its roadside history without
   // anyone filling route_markers by hand.
-  const [{ data: linkedRows }, { data: alongRows }] = await Promise.all([
+  const [linkedRes, alongRes] = await Promise.all([
     supabase
       .from('route_markers')
       .select('marker:markers(id, name, slug, city, erected_by, year_erected, description, latitude, longitude, parked)')
       .eq('route_id', route.id),
     supabase.rpc('markers_along_route', { route_slug: route.slug, buffer_m: 800, max_results: 300 }),
   ]);
+  const linkedRows = need(linkedRes, 'route markers');
+  const alongRows = need(alongRes, 'markers along route');
   const seenMarker = new Set();
   const markerData = [
     ...(linkedRows || []),
@@ -278,12 +263,12 @@ export default async function RoutePage({ params }) {
   // it lets a reader move from the route into the long-form pieces that walk
   // it, instead of that link only working one way. Published only, newest
   // first (published_at, falling back to created_at).
-  const { data: storyRows } = await supabase
+  const storyRows = need(await supabase
     .from('story_routes')
     .select(
       'story:stories(id, slug, title, story_type, hero_image_url, hero_image_public_id, hero_image_alt, reading_time_minutes, author_name, published, published_at, created_at)'
     )
-    .eq('route_id', route.id);
+    .eq('route_id', route.id), 'route stories');
 
   const stories = (storyRows || [])
     .map((row) => row.story)

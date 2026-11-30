@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../lib/db';
 import MapView from '../../components/MapView';
 import MapLegend from '../../components/MapLegend';
 import { notFound } from 'next/navigation';
@@ -7,14 +7,10 @@ import { heroImage, hasHeroImage } from '../../lib/images';
 import { shortName, highwayOrder } from '../../lib/along';
 import { TOWN_INDEX_MIN, isTownName } from '../../lib/town';
 
-// Rebuilt in the background at most once an hour, so new content appears
+// Rebuilt in the background at most once a day, so new content appears
 // here without a manual deploy.
-export const revalidate = 3600;
+export const revalidate = 86400;
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const toSlug = (s) =>
   s
@@ -49,6 +45,8 @@ export async function generateStaticParams() {
     .from('states')
     .select('slug')
     .eq('published', true);
+  // Tolerant on purpose: a database hiccup during a deploy should not fail
+  // the build; pages not prebuilt are rendered on first request.
 
   return (data || [])
     .filter((s) => s.slug)
@@ -58,12 +56,12 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { state: stateSlug } = await params;
 
-  const { data: state } = await supabase
+  const state = need(await supabase
     .from('states')
     .select('name, tagline, hero_image_url, hero_image_public_id')
     .eq('slug', stateSlug)
     .eq('published', true)
-    .maybeSingle();
+    .maybeSingle(), '[state] state');
 
   if (!state) {
     return { title: { absolute: 'State not found | Open Road Guide' } };
@@ -93,12 +91,12 @@ export default async function StateHubPage({ params }) {
   const { state: stateSlug } = await params;
 
   // Resolve the state. Unknown / unpublished slug → friendly not-found.
-  const { data: state } = await supabase
+  const state = need(await supabase
     .from('states')
     .select('*')
     .eq('slug', stateSlug)
     .eq('published', true)
-    .maybeSingle();
+    .maybeSingle(), '[state] state');
 
   // Unknown or unpublished slug -> a real 404 via the site-wide app/not-found.js,
   // not a soft 200. This route's [state] segment catches every bad top-level
@@ -164,6 +162,12 @@ export default async function StateHubPage({ params }) {
     // Town pages (filtered to this state below).
     supabase.rpc('town_directory'),
   ]);
+
+  // A failed read throws instead of rendering a state page with empty
+  // sections (and caching that for a day).
+  [poiRes, regionRes, storyRes, routeRes, markerRes, itinRes, trailRes, hwyRes, townRes].forEach((r, i) =>
+    need(r, `state page read ${i}`)
+  );
 
   const pois = (poiRes.data || []).filter(
     (p) => typeof p.longitude === 'number' && typeof p.latitude === 'number'

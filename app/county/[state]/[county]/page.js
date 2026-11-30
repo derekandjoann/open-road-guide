@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../../lib/db';
 import MapView from '../../../../components/MapView';
 import { thumbImage } from '../../../../lib/images';
 import { snippet } from '../../../../lib/plainText';
@@ -11,15 +11,11 @@ import { townSlug, TOWN_PAGE_MIN } from '../../../../lib/town';
 // County pages: /county/<state>/<county>, e.g. /county/texas/travis.
 // Every place and historical marker in one county, with a map. Built on a
 // visitor's first request, then cached and refreshed at most hourly.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export async function generateStaticParams() {
   return [];
 }
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const BASE = 'https://openroadguide.com';
 const COLORS = {
@@ -39,7 +35,8 @@ const getCounty = cache(async (state, county) => {
     p_state_slug: state,
     p_county_slug: county,
   });
-  if (error || !data || !data.county) return null;
+  if (error) need({ error }, 'county page');
+  if (!data || !data.county) return null;
   return data;
 });
 

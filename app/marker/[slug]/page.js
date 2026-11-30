@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../lib/db';
 import MarkerMap from './MarkerMap';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -14,18 +14,14 @@ import { countyHref, countyLabel } from '../../../lib/county';
 // Supabase daily as the writing campaign rolls — a described marker's page
 // exists the moment its prose does, with no deploy.
 // Pages are built on a visitor's first request, then served from the cache
-// and rebuilt in the background at most once an hour, so a database edit
-// shows up within the hour with no deploy, and the database isn't asked
+// and rebuilt in the background at most once a day, so a database edit
+// shows up within a day with no deploy, and the database isn't asked
 // again on every view.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export async function generateStaticParams() {
   return [];
 }
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const COLORS = {
   coral: '#FF6B6B',
@@ -47,7 +43,7 @@ const MARKER_COLS =
   'id, name, slug, latitude, longitude, erected_by, year_erected, note, source, external_id, city, county, theme, commemorates, marker_type, source_url, hmdb_url, state, description, inscription, parked, facet';
 
 const fetchMarkerBySlug = cache(async (slug) => {
-  const { data } = await supabase
+  const data = need(await supabase
     .from('markers')
     .select(MARKER_COLS)
     .eq('slug', slug)
@@ -55,7 +51,7 @@ const fetchMarkerBySlug = cache(async (slug) => {
     .neq('description', '')
     // Parked markers were taken off the site: they 404 like any missing page.
     .or('parked.is.null,parked.eq.false')
-    .maybeSingle();
+    .maybeSingle(), 'marker');
 
   return data || null;
 });
@@ -238,8 +234,8 @@ export default async function MarkerPage({ params }) {
         }))
         .sort((a, b) => a.miles - b.miles);
 
-    nearbyPois = withMiles(poiRes.data).slice(0, 4);
-    nearbyMarkers = withMiles(markerRes.data).filter((r) => r.miles <= 30).slice(0, 4);
+    nearbyPois = withMiles(need(poiRes, 'nearby places')).slice(0, 4);
+    nearbyMarkers = withMiles(need(markerRes, 'nearby markers')).filter((r) => r.miles <= 30).slice(0, 4);
   }
 
   // Split the editorial description into paragraphs, mirroring the POI and

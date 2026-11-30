@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../lib/db';
 import { notFound } from 'next/navigation';
 import MapView from '../../../components/MapView';
 import { heroImage, hasHeroImage } from '../../../lib/images';
@@ -9,18 +9,14 @@ import { heroImage, hasHeroImage } from '../../../lib/images';
 // lives in Supabase and edits go live instantly with no deploy, while crawlers
 // still get fully server-rendered HTML plus real per-page <title>/<meta>/OG.
 // Pages are built on a visitor's first request, then served from the cache
-// and rebuilt in the background at most once an hour, so a database edit
-// shows up within the hour with no deploy, and the database isn't asked
+// and rebuilt in the background at most once a day, so a database edit
+// shows up within a day with no deploy, and the database isn't asked
 // again on every view.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export async function generateStaticParams() {
   return [];
 }
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 // Open Road Guide brand palette
 const COLORS = {
@@ -92,12 +88,12 @@ const titleCase = (s) =>
   (s || '').split(' ').map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
 
 async function fetchTrail(slug, columns = '*') {
-  const { data } = await supabase
+  const data = need(await supabase
     .from('trails')
     .select(columns)
     .eq('slug', slug)
     .eq('published', true)
-    .maybeSingle();
+    .maybeSingle(), 'trail data');
   return data || null;
 }
 
@@ -144,11 +140,11 @@ export default async function TrailPage({ params }) {
   }
 
   // Ordered stops, each joined to its published POI.
-  const { data: stopRows } = await supabase
+  const stopRows = need(await supabase
     .from('trail_pois')
     .select('order_index, note, poi:pois(id, slug, name, tagline, category, state, latitude, longitude, published)')
     .eq('trail_id', trail.id)
-    .order('order_index', { ascending: true });
+    .order('order_index', { ascending: true }), 'trail stopRows');
 
   const stops = (stopRows || [])
     .filter((row) => row.poi && row.poi.published)

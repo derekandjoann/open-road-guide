@@ -1,16 +1,12 @@
 import Link from 'next/link';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../lib/db';
 import { notFound } from 'next/navigation';
 import { heroImage, hasHeroImage, thumbImage, hasThumbImage } from '../../../lib/images';
 
-// Rebuilt in the background at most once an hour, so new content appears
+// Rebuilt in the background at most once a day, so new content appears
 // here without a manual deploy.
-export const revalidate = 3600;
+export const revalidate = 86400;
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const toSlug = (s) =>
   s
@@ -106,6 +102,8 @@ export async function generateStaticParams() {
     .from('regions')
     .select('slug')
     .eq('published', true);
+  // Tolerant on purpose: a database hiccup during a deploy should not fail
+  // the build; pages not prebuilt are rendered on first request.
 
   return (data || [])
     .filter((r) => r.slug)
@@ -117,12 +115,12 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
 
-  const { data: region } = await supabase
+  const region = need(await supabase
     .from('regions')
     .select('name, seo_title, meta_description, short_description, hero_image_url, hero_image_public_id')
     .eq('slug', slug)
     .eq('published', true)
-    .maybeSingle();
+    .maybeSingle(), 'region region');
 
   if (!region) {
     return { title: { absolute: 'Region not found | Open Road Guide' } };
@@ -153,12 +151,12 @@ export default async function RegionPage({ params }) {
   const { slug } = await params;
 
   // Fetch the region
-  const { data: region } = await supabase
+  const region = need(await supabase
     .from('regions')
     .select('*')
     .eq('slug', slug)
     .eq('published', true)
-    .maybeSingle();
+    .maybeSingle(), 'region region');
 
   // Unknown or unpublished slug -> a real 404 via the site-wide
   // app/not-found.js, not a soft 200 (the Phase C convention).
@@ -167,12 +165,12 @@ export default async function RegionPage({ params }) {
   }
 
   // Fetch the POIs that belong to this region (many-to-many via region_pois)
-  const { data: poiData } = await supabase
+  const poiData = need(await supabase
     .from('region_pois')
     .select(
       'poi:pois(id, name, slug, tagline, nearest_city, nearest_highway, category, thumbnail_url, thumbnail_public_id, thumbnail_alt, published)'
     )
-    .eq('region_id', region.id);
+    .eq('region_id', region.id), 'region poiData');
 
   const places = (poiData || [])
     .map((row) => row.poi)
@@ -180,12 +178,12 @@ export default async function RegionPage({ params }) {
     .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
   // Stories set in this region, via the story_regions join table.
-  const { data: storyData } = await supabase
+  const storyData = need(await supabase
     .from('story_regions')
     .select(
       'story:stories(id, slug, title, subtitle, story_type, hero_image_url, hero_image_public_id, hero_image_alt, reading_time_minutes, published, published_at, created_at)'
     )
-    .eq('region_id', region.id);
+    .eq('region_id', region.id), 'region storyData');
 
   const regionStories = (storyData || [])
     .map((row) => row.story)
@@ -202,12 +200,12 @@ export default async function RegionPage({ params }) {
   const placeIds = places.map((pl) => pl.id).filter(Boolean);
   let regionDrives = [];
   if (placeIds.length > 0) {
-    const { data: routeData } = await supabase
+    const routeData = need(await supabase
       .from('route_pois')
       .select(
         'route:routes(id, slug, name, short_description, total_miles, estimated_drive_hours, published)'
       )
-      .in('poi_id', placeIds);
+      .in('poi_id', placeIds), 'region routeData');
 
     const seen = new Set();
     regionDrives = (routeData || [])

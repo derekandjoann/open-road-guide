@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../lib/db';
 import { snippet, toPlainText } from '../../../lib/plainText';
 import { parseInlineLinks } from '../../../lib/parseInlineLinks';
 
@@ -8,18 +8,14 @@ import { parseInlineLinks } from '../../../lib/parseInlineLinks';
 // Tag prose and tagged POIs land in Supabase continuously; a tag's page
 // reflects the current data the moment it's requested, with no deploy.
 // Pages are built on a visitor's first request, then served from the cache
-// and rebuilt in the background at most once an hour, so a database edit
-// shows up within the hour with no deploy, and the database isn't asked
+// and rebuilt in the background at most once a day, so a database edit
+// shows up within a day with no deploy, and the database isn't asked
 // again on every view.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export async function generateStaticParams() {
   return [];
 }
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const BASE = 'https://openroadguide.com';
 
@@ -81,11 +77,11 @@ async function fetchTag(
   slug,
   columns = 'id, name, slug, description, seo_title, meta_description, category:tag_categories(id, name, slug)'
 ) {
-  const { data } = await supabase
+  const data = need(await supabase
     .from('tags')
     .select(columns)
     .eq('slug', slug)
-    .maybeSingle();
+    .maybeSingle(), 'tag data');
   return data || null;
 }
 
@@ -127,12 +123,12 @@ export default async function TagPage({ params }) {
   const category = tag.category;
 
   // Tagged POIs (published only), grouped by nearest highway.
-  const { data: pairs } = await supabase
+  const pairs = need(await supabase
     .from('poi_tags')
     .select(
       'poi:pois(id, name, slug, tagline, description, nearest_highway, nearest_city, category, thumbnail_url, thumbnail_public_id, published)'
     )
-    .eq('tag_id', tag.id);
+    .eq('tag_id', tag.id), 'tag pairs');
 
   const pois = (pairs || [])
     .map((p) => p.poi)
@@ -160,10 +156,10 @@ export default async function TagPage({ params }) {
   let relatedTags = [];
   if (pois.length) {
     const poiIds = pois.map((p) => p.id);
-    const { data: coTags } = await supabase
+    const coTags = need(await supabase
       .from('poi_tags')
       .select('tag:tags(id, name, slug, category:tag_categories(slug))')
-      .in('poi_id', poiIds);
+      .in('poi_id', poiIds), 'tag coTags');
 
     const counts = {};
     (coTags || []).forEach((row) => {

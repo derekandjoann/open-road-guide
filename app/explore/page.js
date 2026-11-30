@@ -1,20 +1,16 @@
 // Server component: fetch POIs + states up front so the stop list and category
 // chips arrive as real HTML, then hand the data to the interactive client layer
 // (map, filters, search). Metadata lives here, replacing the old default title.
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../lib/db';
 import ExploreClient from './ExploreClient';
 import { fetchAll } from '../../lib/fetchAll';
 
-// Rebuilt at most once an hour, so new places appear without a deploy.
-export const revalidate = 3600;
+// Rebuilt at most every six hours, so new places appear without a deploy.
+export const revalidate = 21600;
 
 // Only the columns the map and cards use, and only published places.
 const COLS = 'id, slug, name, tagline, category, state, latitude, longitude, thumbnail_url, thumbnail_public_id, visit_duration, admission';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const TITLE = 'Explore the Map | Open Road Guide';
 const DESC =

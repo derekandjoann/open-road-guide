@@ -5,16 +5,12 @@
 // back empty, and the page said "No markers here yet." Now the server sends
 // only the county index (one row per county, with counts); a county's
 // markers and search results load on demand through /api/data.
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../lib/db';
 import MarkersClient from './MarkersClient';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
-// Rebuilt at most once an hour, so new markers show up without a deploy.
-export const revalidate = 3600;
+// Rebuilt at most every six hours, so new markers show up without a deploy.
+export const revalidate = 21600;
 
 const TITLE = 'Historical Markers | Open Road Guide';
 const DESC =
