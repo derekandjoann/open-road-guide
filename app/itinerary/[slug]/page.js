@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../lib/db';
 import { notFound } from 'next/navigation';
 import ItineraryDriveMap from '../../../components/ItineraryDriveMap';
 import MapView from '../../../components/MapView';
@@ -12,18 +12,14 @@ import MakeTripMine from '../../../components/MakeTripMine';
 // Supabase and edits go live instantly with no deploy, while crawlers still
 // get fully server-rendered HTML plus real per-page <title>/<meta>/OG tags.
 // Pages are built on a visitor's first request, then served from the cache
-// and rebuilt in the background at most once an hour, so a database edit
-// shows up within the hour with no deploy, and the database isn't asked
+// and rebuilt in the background at most once a day, so a database edit
+// shows up within a day with no deploy, and the database isn't asked
 // again on every view.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export async function generateStaticParams() {
   return [];
 }
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const toSlug = (s) =>
   s
@@ -111,12 +107,12 @@ function toParagraphs(text) {
 }
 
 async function fetchItinerary(slug, columns = '*') {
-  const { data } = await supabase
+  const data = need(await supabase
     .from('itineraries')
     .select(columns)
     .eq('slug', slug)
     .eq('published', true)
-    .maybeSingle();
+    .maybeSingle(), 'itinerary data');
   return data || null;
 }
 
@@ -203,11 +199,11 @@ export default async function ItineraryPage({ params }) {
   let driveStops = [];
   if (days.length > 0) {
     const dayById = new Map(days.map((d) => [d.id, d.day_number]));
-    const { data: stopRows } = await supabase
+    const stopRows = need(await supabase
       .from('itinerary_day_pois')
       .select('itinerary_day_id, sort_order, poi:pois(slug, name, latitude, longitude, published)')
       .in('itinerary_day_id', days.map((d) => d.id))
-      .order('sort_order', { ascending: true });
+      .order('sort_order', { ascending: true }), 'itinerary stopRows');
     driveStops = (stopRows || [])
       .filter((row) => row.poi && row.poi.published && row.poi.latitude != null && row.poi.longitude != null)
       .map((row) => ({

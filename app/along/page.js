@@ -1,11 +1,10 @@
 import Link from 'next/link';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../lib/db';
 import { shortName, highwayOrder } from '../../lib/along';
 
 // Along the Way hub: every interstate and US highway in the guide, by state.
-export const revalidate = 3600;
+export const revalidate = 21600;
 
-const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 const BASE = 'https://openroadguide.com';
 const COLORS = { coral: '#FF6B6B', teal: '#4ECDC4', ink: '#1a1a2e', warmGray: '#666' };
 const SERIF = "'Fraunces', Georgia, serif";

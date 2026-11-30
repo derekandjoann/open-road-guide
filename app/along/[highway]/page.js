@@ -1,23 +1,23 @@
 import Link from 'next/link';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../lib/db';
 import { shortName, plural } from '../../../lib/along';
 
 // One highway, state by state, e.g. /along/i-70.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export async function generateStaticParams() {
   return [];
 }
 
-const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 const BASE = 'https://openroadguide.com';
 const COLORS = { coral: '#FF6B6B', teal: '#4ECDC4', violet: '#9D4EDD', ink: '#1a1a2e', warmGray: '#666' };
 const SERIF = "'Fraunces', Georgia, serif";
 
 const getDirectory = cache(async () => {
   const { data, error } = await supabase.rpc('highway_directory');
-  if (error || !Array.isArray(data)) return [];
+  if (error) need({ error }, 'highway directory');
+  if (!Array.isArray(data)) return [];
   return data;
 });
 

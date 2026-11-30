@@ -2,9 +2,9 @@ import { getMapData } from '../../../lib/mapData';
 
 // The /map page's data (places, drives, regions, stories) as one file at its
 // own path with no query string, so Netlify's CDN can keep one copy for
-// everyone: the database is read at most once an hour, and visitors get the
+// everyone: the database is read at most every six hours, and visitors get the
 // file from the nearest CDN edge instead of waiting about 4 seconds.
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export async function GET() {
   const d = await getMapData();

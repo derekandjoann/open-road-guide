@@ -1,21 +1,18 @@
 import Link from 'next/link';
-import { Fragment } from 'react';
+import { Fragment, cache } from 'react';
+import { notFound } from 'next/navigation';
 import MileMarkersSignup from '../../../components/MileMarkersSignup';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../lib/db';
 import { parseInlineLinks } from '../../../lib/parseInlineLinks';
 import ListenButton from '../../../components/ListenButton';
 import InArticleAd from '../../../components/InArticleAd';
 import { toPlainText } from '../../../lib/plainText';
 import { heroImage, hasHeroImage } from '../../../lib/images';
 
-// Rebuilt in the background at most once an hour, so new content appears
+// Rebuilt in the background at most once a day, so new content appears
 // here without a manual deploy.
-export const revalidate = 3600;
+export const revalidate = 86400;
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const toSlug = (s) =>
   s
@@ -52,19 +49,22 @@ export async function generateStaticParams() {
 // Server-rendered metadata. The title, description, Open Graph tags and
 // canonical now ship in the initial HTML, so crawlers see them instead of
 // the old client-side "Loading…" shell.
+// One read shared by the page and its metadata. A failed query throws (so a
+// slow database no longer renders "Story not found" with a 200 status and
+// caches it); a story that really doesn't exist gets a real 404.
+const fetchStory = cache(async (slug) =>
+  need(
+    await supabase.from('stories').select('*').eq('slug', slug).eq('published', true).maybeSingle(),
+    'story'
+  )
+);
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
 
-  const { data: story } = await supabase
-    .from('stories')
-    .select('title, seo_title, meta_description, excerpt, hero_image_url, hero_image_public_id')
-    .eq('slug', slug)
-    .eq('published', true)
-    .maybeSingle();
+  const story = await fetchStory(slug);
 
-  if (!story) {
-    return { title: { absolute: 'Story not found | Open Road Guide' } };
-  }
+  if (!story) notFound();
 
   const title = story.seo_title || `${story.title} | Open Road Guide`;
   const description =
@@ -91,30 +91,13 @@ export default async function StoryPage({ params }) {
   const { slug } = await params;
 
   // Fetch the story
-  const { data: story } = await supabase
-    .from('stories')
-    .select('*')
-    .eq('slug', slug)
-    .eq('published', true)
-    .maybeSingle();
+  const story = await fetchStory(slug);
 
-  if (!story) {
-    return (
-      <main style={styles.main}>
-        <div style={styles.notFound}>
-          <h1 style={styles.notFoundTitle}>Story not found</h1>
-          <p>We couldn&apos;t find a story called &ldquo;{slug}&rdquo;.</p>
-          <Link href="/stories" style={styles.link}>
-            ← Back to all stories
-          </Link>
-        </div>
-      </main>
-    );
-  }
+  if (!story) notFound();
 
   // Fetch related POIs (many-to-many via story_pois) and related routes
   // (via story_routes) in parallel.
-  const [{ data: poiData }, { data: routeData }] = await Promise.all([
+  const [poiRes, routeRes] = await Promise.all([
     supabase
       .from('story_pois')
       .select('poi:pois(id, name, slug, tagline, nearest_city, category, published)')
@@ -124,6 +107,9 @@ export default async function StoryPage({ params }) {
       .select('route:routes(id, name, slug, short_description, state, published)')
       .eq('story_id', story.id),
   ]);
+
+  const poiData = need(poiRes, 'story places');
+  const routeData = need(routeRes, 'story drives');
 
   const relatedPois = (poiData || [])
     .map((row) => row.poi)

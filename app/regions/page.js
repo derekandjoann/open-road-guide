@@ -2,17 +2,13 @@
 // state chips arrive as real HTML (crawlable, instant on slow phones), then hand
 // the data to the interactive client layer. Metadata lives here too — no more
 // client-side document.title patching, so the correct title ships in the markup.
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../lib/db';
 import RegionsClient from './RegionsClient';
 
-// Rebuilt in the background at most once an hour, so new content appears
+// Rebuilt in the background at most every six hours, so new content appears
 // here without a manual deploy.
-export const revalidate = 3600;
+export const revalidate = 21600;
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 // Must match RegionsClient's palette exactly so each region's color is stable
 // between the server-assigned card and its client-rendered map piece.

@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { db as supabase, DbUnavailableError } from '../lib/db';
 import { COUNTY_INDEX_MIN } from '../lib/county';
 import { TOWN_INDEX_MIN, isTownName } from '../lib/town';
 
@@ -10,19 +10,21 @@ const BASE = 'https://openroadguide.com';
 // newly described markers and new POIs/stories stay out of the sitemap until the
 // next manual deploy. A daily rebuild keeps discovery current on its own — the
 // pages themselves already resolve the moment their prose exists.
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 // PostgREST returns at most 1000 rows per request. Content tables are
 // already past that in aggregate (described markers alone will be), so every
 // fetch pages until it comes up short.
 const PAGE = 1000;
 
-// Pull every matching row for a table, paging past the row cap; never let a
-// transient DB error fail the whole build — fall back to an empty list and
-// keep the rest.
+// Pull every matching row for a table, paging past the row cap. A failed read
+// throws. The old version fell back to an empty list, so a slow database
+// produced a sitemap with only the 9 static pages, and that is what Google
+// read on Nov 28 (it counted 9 URLs instead of ~30,000). Throwing makes Next
+// keep serving the last complete sitemap instead.
 async function fetchAll(table, columns, applyFilters) {
   const rows = [];
-  try {
+  {
     for (let from = 0; ; from += PAGE) {
       let query = supabase
         .from(table)
@@ -36,8 +38,6 @@ async function fetchAll(table, columns, applyFilters) {
       rows.push(...(data || []));
       if (!data || data.length < PAGE) break;
     }
-  } catch (e) {
-    console.error(`sitemap: failed to load "${table}":`, e?.message || e);
   }
   return rows;
 }
@@ -46,11 +46,12 @@ const published = (q) => q.eq('published', true);
 
 // Only described markers have pages — the quality bar is the point. Markers
 // carry no updated_at column, so their entries take the build date.
+// has_page (a generated column) replaces the description <> '' test, which
+// read every long description and was one of the slow scans.
 const describedMarkers = (q) =>
   q
     .not('slug', 'is', null)
-    .not('description', 'is', null)
-    .neq('description', '')
+    .eq('has_page', true)
     // Parked markers were taken off the site; keep them out of the sitemap.
     .or('parked.is.null,parked.eq.false');
 
@@ -96,6 +97,7 @@ export default async function sitemap() {
     const { data, error } = await supabase.rpc('county_directory');
     if (error) {
       console.error('sitemap: failed to load counties:', error.message || error);
+      if (attempt === 2) throw new DbUnavailableError('sitemap counties', error);
       continue;
     }
     counties = (Array.isArray(data) ? data : []).filter(
@@ -110,6 +112,7 @@ export default async function sitemap() {
     const { data, error } = await supabase.rpc('highway_directory');
     if (error) {
       console.error('sitemap: failed to load highways:', error.message || error);
+      if (attempt === 2) throw new DbUnavailableError('sitemap highways', error);
       continue;
     }
     alongSegs = (Array.isArray(data) ? data : []).filter((s) => s.indexable);
@@ -123,6 +126,7 @@ export default async function sitemap() {
     const { data, error } = await supabase.rpc('town_directory');
     if (error) {
       console.error('sitemap: failed to load towns:', error.message || error);
+      if (attempt === 2) throw new DbUnavailableError('sitemap towns', error);
       continue;
     }
     towns = (Array.isArray(data) ? data : []).filter((t) => t.places + t.told >= TOWN_INDEX_MIN && isTownName(t.town));

@@ -1,17 +1,13 @@
 // Server component: fetch routes + states up front so the cards and chips ship
 // as real HTML, then hand off to the interactive client layer. Metadata lives
 // here now — the correct title is in the markup, not patched in after load.
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../lib/db';
 import RoutesClient from './RoutesClient';
 
-// Rebuilt in the background at most once an hour, so new content appears
+// Rebuilt in the background at most every six hours, so new content appears
 // here without a manual deploy.
-export const revalidate = 3600;
+export const revalidate = 21600;
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 // Must match RoutesClient's palette exactly so each route's color stays stable
 // between its server-assigned card and its client-rendered map line.

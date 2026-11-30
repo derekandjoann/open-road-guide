@@ -1,6 +1,6 @@
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../../../lib/db';
 import { notFound } from 'next/navigation';
-import { Fragment } from 'react';
+import { Fragment, cache } from 'react';
 import { getCategoryColor, getCategoryEmoji } from '../../../lib/categoryColors';
 import { toSlug } from '../../../lib/slug';
 import { parseInlineLinks } from '../../../lib/parseInlineLinks';
@@ -20,18 +20,14 @@ import { countyHref, countyLabel } from '../../../lib/county';
 // HTML plus real per-POI <title>/<meta>/Open Graph tags (via generateMetadata
 // below) that crawlers can read — which is the whole SEO win.
 // Pages are built on a visitor's first request, then served from the cache
-// and rebuilt in the background at most once an hour, so a database edit
-// shows up within the hour with no deploy, and the database isn't asked
+// and rebuilt in the background at most once a day, so a database edit
+// shows up within a day with no deploy, and the database isn't asked
 // again on every view.
-export const revalidate = 3600;
+export const revalidate = 86400;
 export async function generateStaticParams() {
   return [];
 }
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 // Colors for tag pills, keyed by tag_category slug.
 // These match the Open Road Guide palette (coral, teal, yellow, violet) with a few extras.
@@ -72,23 +68,31 @@ function toPlainText(md) {
 // fallback keeps older links working for any POI whose slug column doesn't
 // match its name-generated slug. `columns` lets callers fetch only what they
 // need (generateMetadata wants a few fields; the page wants everything).
-async function fetchPoiBySlug(slug, columns) {
-  const { data: matchByDbSlug } = await supabase
-    .from('pois')
-    .select(columns)
-    .eq('slug', slug)
-    .eq('published', true)
-    .maybeSingle();
-
+// One read shared by the page and its metadata (cache()). A failed query
+// throws (need) instead of falling through: the old code treated a timeout as
+// "no such slug" and then read every published place with select('*') to look
+// for a name match, which turned each slow moment into a full-table read.
+// The name fallback now reads only slug and name, and only after the slug
+// lookup has really come back empty.
+const fetchPoiBySlug = cache(async (slug) => {
+  const matchByDbSlug = need(
+    await supabase.from('pois').select('*').eq('slug', slug).eq('published', true).maybeSingle(),
+    'place'
+  );
   if (matchByDbSlug) return matchByDbSlug;
 
-  const { data: allPois } = await supabase
-    .from('pois')
-    .select(columns)
-    .eq('published', true);
+  const names = need(
+    await supabase.from('pois').select('id, name').eq('published', true),
+    'place names'
+  );
+  const hit = (names || []).find((p) => toSlug(p.name) === slug);
+  if (!hit) return null;
 
-  return (allPois || []).find((p) => toSlug(p.name) === slug) || null;
-}
+  return need(
+    await supabase.from('pois').select('*').eq('id', hit.id).maybeSingle(),
+    'place'
+  );
+});
 
 // Server-rendered metadata. The title, description, Open Graph tags and
 // canonical now ship in the initial HTML, so crawlers see them instead of the
@@ -96,10 +100,7 @@ async function fetchPoiBySlug(slug, columns) {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
 
-  const poi = await fetchPoiBySlug(
-    slug,
-    'name, seo_title, tagline, meta_description, description'
-  );
+  const poi = await fetchPoiBySlug(slug);
 
   // Missing or unpublished slug: hand off to app/not-found.js, which sends a
   // real 404 status (and noindex) instead of a "not found" page served as 200.
@@ -133,7 +134,7 @@ export default async function PoiDetailPage({ params }) {
   const { slug } = await params;
 
   // 1. Fetch the POI (db-slug fast path, then name-derived fallback).
-  const poi = await fetchPoiBySlug(slug, '*');
+  const poi = await fetchPoiBySlug(slug);
 
   // ---------- Not found state ----------
   // A real 404 via the site-wide app/not-found.js. The old inline "Place Not
@@ -145,7 +146,7 @@ export default async function PoiDetailPage({ params }) {
   // 2. Fetch tags for this POI, joined with tag_categories so we can color them.
   //    Tags are needed up front because the theme-based "related" fallback
   //    (when geo-nearby is unavailable) ranks by shared-tag overlap.
-  const { data: poiTagRows } = await supabase
+  const poiTagRows = need(await supabase
     .from('poi_tags')
     .select(`
       tag:tags (
@@ -156,14 +157,14 @@ export default async function PoiDetailPage({ params }) {
         category:tag_categories ( slug, name )
       )
     `)
-    .eq('poi_id', poi.id);
+    .eq('poi_id', poi.id), 'place tags');
 
   const tags = (poiTagRows || [])
     .map((row) => row.tag)
     .filter(Boolean);
 
   // 3. Fetch stories, regions, and geo-nearby POIs in parallel.
-  const [{ data: storyRows }, { data: regionRows }, { data: routeRows }, nearbyRes, nearbyMarkersRes] = await Promise.all([
+  const [storyRes, regionRes, routeRes, nearbyRes, nearbyMarkersRes] = await Promise.all([
     // Stories that feature this POI via the story_pois join table.
     supabase
       .from('story_pois')
@@ -230,6 +231,12 @@ export default async function PoiDetailPage({ params }) {
   ]);
 
   // Stories: only published, newest first (published_at, falling back to created_at).
+  const storyRows = need(storyRes, 'place stories');
+  const regionRows = need(regionRes, 'place regions');
+  const routeRows = need(routeRes, 'place drives');
+  need(nearbyRes, 'nearby places');
+  need(nearbyMarkersRes, 'nearby markers');
+
   const stories = (storyRows || [])
     .map((row) => row.story)
     .filter((s) => s && s.published)
@@ -280,11 +287,11 @@ export default async function PoiDetailPage({ params }) {
 
     if (myTagIds.length > 0) {
       // Every poi_tag row for any of my tags, excluding this POI itself.
-      const { data: sharedRows } = await supabase
+      const sharedRows = need(await supabase
         .from('poi_tags')
         .select('poi_id, tag_id')
         .in('tag_id', myTagIds)
-        .neq('poi_id', poi.id);
+        .neq('poi_id', poi.id), 'poi sharedRows');
 
       // Tally overlap counts per POI.
       const overlap = {};
@@ -299,11 +306,11 @@ export default async function PoiDetailPage({ params }) {
         .map(([id]) => id);
 
       if (topPoiIds.length > 0) {
-        const { data: relatedData } = await supabase
+        const relatedData = need(await supabase
           .from('pois')
           .select('id, name, slug, category, tagline')
           .eq('published', true)
-          .in('id', topPoiIds);
+          .in('id', topPoiIds), 'poi relatedData');
 
         // Preserve the sort order from overlap counts.
         relatedPois = topPoiIds
@@ -312,13 +319,13 @@ export default async function PoiDetailPage({ params }) {
       }
     } else {
       // No tags assigned yet → fall back to same-category POIs so the section isn't empty.
-      const { data: sameCategory } = await supabase
+      const sameCategory = need(await supabase
         .from('pois')
         .select('id, name, slug, category, tagline')
         .eq('published', true)
         .eq('category', poi.category)
         .neq('id', poi.id)
-        .limit(4);
+        .limit(4), 'poi sameCategory');
       relatedPois = sameCategory || [];
     }
   }

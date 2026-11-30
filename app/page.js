@@ -1,19 +1,15 @@
 import Link from 'next/link';
-import { createClient } from '@supabase/supabase-js';
+import { db as supabase, need } from '../lib/db';
 import MapView from '../components/MapView';
 import MapLegend from '../components/MapLegend';
 import USStatusMap from '../components/USStatusMap';
 import { heroImage, hasHeroImage } from '../lib/images';
 import { fetchAll } from '../lib/fetchAll';
 
-// Rebuilt in the background at most once an hour, so new content appears
+// Rebuilt in the background at most every six hours, so new content appears
 // here without a manual deploy.
-export const revalidate = 3600;
+export const revalidate = 21600;
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
 
 const COLORS = {
   coral: '#FF6B6B',
@@ -61,12 +57,18 @@ export default async function HomePage() {
         .eq('published', true)
         .order('id')
         .range(from, to)
-    ).catch(() => []),
+    ),
     head('markers', 'unparked'),
     head('stories', 'published'),
     head('routes', 'published'),
   ]);
   const poiRes = { data: poiRows };
+  // A failed read throws: the old page rendered every state as "not yet
+  // mapped" when the database was slow, and cached that.
+  need(stateRes, 'home states');
+  need(markerCount, 'home marker count');
+  need(storyCount, 'home story count');
+  need(routeCount, 'home route count');
 
   const states = stateRes.data || [];
   const liveStates = states.filter((s) => s.status === 'live');
