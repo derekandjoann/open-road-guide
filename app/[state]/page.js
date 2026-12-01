@@ -93,7 +93,7 @@ export default async function StateHubPage({ params }) {
   // Resolve the state. Unknown / unpublished slug → friendly not-found.
   const state = need(await supabase
     .from('states')
-    .select('*')
+    .select('name, tagline, hero_image_url, hero_image_public_id, hero_image_alt, hero_image_credit')
     .eq('slug', stateSlug)
     .eq('published', true)
     .maybeSingle(), '[state] state');
@@ -109,6 +109,12 @@ export default async function StateHubPage({ params }) {
 
   // Everything is scoped to this state's canonical name. Routes also include
   // any drive that crosses into this state (state = name OR name in crossings).
+  //
+  // Each read asks only for the columns the cards below actually show. A
+  // select('*') here used to pull full story bodies, route map lines and
+  // region descriptions that the page never displays, which made every
+  // uncached crawler hit on a state page several hundred KB of database
+  // traffic.
   const [poiRes, regionRes, storyRes, routeRes, markerRes, itinRes, trailRes, hwyRes, townRes] = await Promise.all([
     supabase
       .from('pois')
@@ -117,19 +123,28 @@ export default async function StateHubPage({ params }) {
       .eq('state', name),
     supabase
       .from('regions')
-      .select('*, region_pois(pois(id))')
+      // region_pois(count) returns the number of linked places without
+      // pulling the rows themselves.
+      .select('id, slug, name, short_description, region_pois(count)')
       .eq('published', true)
       .eq('state', name)
       .order('name', { ascending: true }),
+    // Only the six newest stories are shown; count gives the total for the
+    // stat line and the "All N stories" link.
     supabase
       .from('stories')
-      .select('*')
+      .select(
+        'id, slug, title, subtitle, story_type, author_name, published_at, reading_time_minutes, hero_image_public_id, hero_image_url, hero_image_alt',
+        { count: 'exact' }
+      )
       .eq('published', true)
       .eq('state', name)
-      .order('published_at', { ascending: false, nullsFirst: false }),
+      .order('published_at', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: true })
+      .range(0, 5),
     supabase
       .from('routes')
-      .select('*')
+      .select('id, slug, name, short_description, total_miles, estimated_drive_hours, best_seasons')
       .eq('published', true)
       .or(`state.eq.${name},crossing_states.cs.{"${name}"}`)
       .order('name', { ascending: true }),
@@ -159,8 +174,9 @@ export default async function StateHubPage({ params }) {
       .select('highway_slug, kind, num, miles, places_n, markers_n')
       .eq('state', name)
       .eq('indexable', true),
-    // Town pages (filtered to this state below).
-    supabase.rpc('town_directory'),
+    // Town pages for this state only. town_directory() (used by the sitemap)
+    // computes every state in the country; this one does just one.
+    supabase.rpc('town_directory_for_state', { p_state_slug: stateSlug }),
   ]);
 
   // A failed read throws instead of rendering a state page with empty
@@ -176,14 +192,13 @@ export default async function StateHubPage({ params }) {
     ...r,
     _color: REGION_COLORS[i % REGION_COLORS.length],
   }));
-  const stories = storyRes.data || [];
+  const storiesToShow = storyRes.data || [];
+  const storyCount = storyRes.count ?? storiesToShow.length;
   const routes = routeRes.data || [];
   const markerCount = markerRes?.count || 0;
   const itineraries = itinRes.data || [];
   const trails = trailRes.data || [];
 
-  // The hub shows at most six stories; the rest live on the filtered index.
-  const storiesToShow = stories.slice(0, 6);
   const highways = [...(hwyRes?.data || [])].sort(highwayOrder);
   const towns = (Array.isArray(townRes?.data) ? townRes.data : [])
     .filter((t) => t.state === name && t.places + t.told >= TOWN_INDEX_MIN && isTownName(t.town))
@@ -196,7 +211,7 @@ export default async function StateHubPage({ params }) {
   const statBits = [
     pois.length > 0 && stat(pois.length, 'place', 'places'),
     regions.length > 0 && stat(regions.length, 'region', 'regions'),
-    stories.length > 0 && stat(stories.length, 'story', 'stories'),
+    storyCount > 0 && stat(storyCount, 'story', 'stories'),
     routes.length > 0 && stat(routes.length, 'drive', 'drives'),
     itineraries.length > 0 && stat(itineraries.length, 'itinerary', 'itineraries'),
     trails.length > 0 && stat(trails.length, 'trail', 'trails'),
@@ -363,10 +378,10 @@ export default async function StateHubPage({ params }) {
               <StoryCard key={s.id} story={s} />
             ))}
           </div>
-          {stories.length > storiesToShow.length && (
+          {storyCount > storiesToShow.length && (
             <div style={styles.sectionMoreWrap}>
               <Link href={`/stories?state=${stateSlug}`} style={styles.sectionMoreLink}>
-                All {stories.length} stories from {name} →
+                All {storyCount} stories from {name} →
               </Link>
             </div>
           )}
@@ -443,7 +458,7 @@ export default async function StateHubPage({ params }) {
 
 function RegionCard({ region, color }) {
   const c = color || COLORS.violet;
-  const placeCount = Array.isArray(region.region_pois) ? region.region_pois.length : 0;
+  const placeCount = region.region_pois?.[0]?.count || 0;
   return (
     <Link href={`/region/${region.slug}`} style={{ ...styles.card, borderTop: `4px solid ${c}` }}>
       <div style={{ ...styles.cardEyebrow, color: c }}>Region</div>
