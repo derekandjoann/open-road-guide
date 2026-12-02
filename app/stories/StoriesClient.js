@@ -226,6 +226,7 @@ function StoryCard({ story, variant }) {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
+        timeZone: 'America/Denver',
       })
     : null;
 
