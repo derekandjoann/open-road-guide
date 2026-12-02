@@ -136,6 +136,7 @@ export default async function StoryPage({ params }) {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
+        timeZone: 'America/Denver',
       })
     : null;
 

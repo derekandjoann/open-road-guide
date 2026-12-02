@@ -478,6 +478,7 @@ function StoryCard({ story }) {
   const date = story.published_at
     ? new Date(story.published_at).toLocaleDateString('en-US', {
         year: 'numeric', month: 'short', day: 'numeric',
+        timeZone: 'America/Denver',
       })
     : null;
   return (
