@@ -43,6 +43,30 @@ function lede(d) {
   return bits.length ? `${head} Along it: ${bits.join(' and ')}, listed in the order you reach them heading ${d.direction.split(' ').pop()}.` : head;
 }
 
+// The search-result description: the same facts as the lede, kept to about
+// 158 characters so Google shows it whole. If the full version is too long,
+// it drops the closing phrase, then the end points, never cutting mid-word.
+const META_MAX = 158;
+function metaDescription(d) {
+  const name = shortName(d.highway_slug);
+  const miles = plural(Math.round(d.miles), 'mile', 'miles');
+  const list = [
+    d.places.length ? plural(d.places.length, 'place to stop', 'places to stop') : null,
+    d.markers.length ? plural(d.markers.length, 'historical marker', 'historical markers') : null,
+  ].filter(Boolean).join(' and ');
+  const ends = d.from_label && d.to_label ? ` from ${d.from_label} to ${d.to_label}` : '';
+  const head = `${name} in ${d.state}, about ${miles}`;
+  const tries = list
+    ? [
+        `${head}${ends}: ${list}, in the order you reach them.`,
+        `${head}${ends}: ${list}.`,
+        `${head}: ${list}, in the order you reach them.`,
+        `${head}: ${list}.`,
+      ]
+    : [`${head}${ends}.`, `${head}.`];
+  return tries.find((t) => t.length <= META_MAX) || tries[tries.length - 1];
+}
+
 export async function generateMetadata({ params }) {
   const { highway, state } = await params;
   const d = await getSegment(highway, state);
@@ -50,7 +74,7 @@ export async function generateMetadata({ params }) {
   const name = shortName(d.highway_slug);
   const url = `${BASE}/along/${highway}/${state}`;
   const title = `${name} in ${d.state}: Stops Along the Way | Open Road Guide`;
-  const description = lede(d).slice(0, 300);
+  const description = metaDescription(d);
   return {
     title: { absolute: title },
     description,
