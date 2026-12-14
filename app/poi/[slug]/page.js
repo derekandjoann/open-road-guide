@@ -117,6 +117,11 @@ export async function generateMetadata({ params }) {
       : `Visit ${poi.name} on a road trip through ${poi.state || 'the United States'}.`);
   const url = `https://openroadguide.com/poi/${slug}`;
 
+  // The place's own photo as the share image (Facebook, iMessage, X and the
+  // like), when it has one. Places without a photo keep the plain card.
+  const shareImage = hasThumbImage(poi) ? thumbImage(poi, 1600) : '';
+  const shareAlt = poi.thumbnail_alt || poi.name;
+
   return {
     title: { absolute: title },
     description,
@@ -126,7 +131,11 @@ export async function generateMetadata({ params }) {
       description,
       type: 'article',
       url,
+      ...(shareImage ? { images: [{ url: shareImage, alt: shareAlt }] } : {}),
     },
+    ...(shareImage
+      ? { twitter: { card: 'summary_large_image', title, description, images: [{ url: shareImage, alt: shareAlt }] } }
+      : {}),
   };
 }
 
