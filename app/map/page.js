@@ -60,6 +60,10 @@ function convexHull(points) {
 
 const fc = (features) => ({ type: 'FeatureCollection', features });
 
+// Zoom at which a place's pin and its name first show, by rank.
+const RANK_PIN_ZOOM = { 1: 0, 2: 7, 3: 10 };
+const RANK_NAME_ZOOM = { 1: 5, 2: 9, 3: 11 };
+
 export default function MapPage() {
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
@@ -74,6 +78,7 @@ export default function MapPage() {
   const [sheet, setSheet] = useState(null); // { kind, ...props }
   const [locating, setLocating] = useState(false);
   const [geoErr, setGeoErr] = useState('');
+  const [more, setMore] = useState(0); // places in view whose pins wait for a closer zoom
 
   // Init map once.
   useEffect(() => {
@@ -123,7 +128,7 @@ export default function MapPage() {
           .map((p) => ({
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [p.longitude, p.latitude] },
-            properties: { kind: 'poi', slug: p.slug, name: p.name, category: p.category || '', tagline: p.tagline || '', color: getCategoryColor(p.category), thumb: thumbImage(p, 160) },
+            properties: { kind: 'poi', slug: p.slug, name: p.name, category: p.category || '', tagline: p.tagline || '', color: getCategoryColor(p.category), thumb: thumbImage(p, 160), rank: p.rank || 3, minz: RANK_PIN_ZOOM[p.rank || 3], lz: RANK_NAME_ZOOM[p.rank || 3] },
           }));
 
         // Routes
@@ -284,7 +289,28 @@ export default function MapPage() {
     // POIs (top)
     tryAdd(() => {
       map.addSource('pois', { type: 'geojson', data: data.poiFC });
-      map.addLayer({ id: 'pois-layer', type: 'circle', source: 'pois', layout: { visibility: vis(state.pois) }, paint: { 'circle-radius': 5.5, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.6 } });
+      // Biggest first: a place's rank (1 famous, 2 worth a stop, 3 local) sets the
+      // zoom at which its pin and its name appear. Names of higher ranks win
+      // when two would overlap.
+      map.addLayer({
+        id: 'pois-layer', type: 'circle', source: 'pois',
+        filter: ['<=', ['get', 'minz'], ['zoom']],
+        layout: { visibility: vis(state.pois), 'circle-sort-key': ['-', 0, ['get', 'rank']] },
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, ['match', ['get', 'rank'], 1, 4, 2, 3.5, 3], 8, ['match', ['get', 'rank'], 1, 7, 2, 5.5, 4.5]], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 1, 8, ['match', ['get', 'rank'], 1, 2, 1.6]] },
+      });
+      map.addLayer({
+        id: 'pois-labels', type: 'symbol', source: 'pois',
+        filter: ['<=', ['get', 'lz'], ['zoom']],
+        layout: {
+          visibility: vis(state.pois),
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': ['match', ['get', 'rank'], 1, 12.5, 2, 11.5, 11],
+          'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-max-width': 9, 'text-padding': 4,
+          'symbol-sort-key': ['get', 'rank'],
+        },
+        paint: { 'text-color': '#1f2433', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 },
+      });
     });
 
     ['pois-layer', 'routes-line', 'regions-fill', 'story-arcs', 'story-rings', 'markers-layer'].forEach((id) => {
@@ -299,6 +325,19 @@ export default function MapPage() {
       data.poiFC.features.forEach((f) => b.extend(f.geometry.coordinates));
       if (!b.isEmpty()) map.fitBounds(b, { padding: 40, maxZoom: 9, duration: 0 });
     } catch (e) { /* keep default view */ }
+
+    // "+N more" hint: places inside the view that this zoom does not show yet.
+    const countHidden = () => {
+      try {
+        const z = Math.floor(map.getZoom()); const bb = map.getBounds(); let n = 0;
+        for (const f of data.poiFC.features) {
+          if (f.properties.minz > z && bb.contains(f.geometry.coordinates)) n++;
+        }
+        setMore(n);
+      } catch (e) { setMore(0); }
+    };
+    map.on('moveend', countHidden);
+    countHidden();
 
     // Unified click → doorway sheet (priority: pins above lines above areas).
     map.on('click', (e) => {
@@ -397,7 +436,7 @@ export default function MapPage() {
   function toggle(layer) {
     const next = { ...state, [layer]: !state[layer] };
     setState(next);
-    const groups = { pois: ['pois-layer'], routes: ['routes-casing', 'routes-line'], regions: ['regions-fill', 'regions-outline'], stories: ['story-arcs', 'story-rings'], markers: ['markers-layer'] };
+    const groups = { pois: ['pois-layer', 'pois-labels'], routes: ['routes-casing', 'routes-line'], regions: ['regions-fill', 'regions-outline'], stories: ['story-arcs', 'story-rings'], markers: ['markers-layer'] };
     const map = mapRef.current;
     if (map) groups[layer].forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(next[layer])); });
     if (layer === 'markers' && next.markers && !markersLoadedRef.current) loadMarkerDots();
@@ -487,6 +526,13 @@ export default function MapPage() {
       )}
       {err && (
         <div style={{ position: 'absolute', top: 110, left: 16, right: 16, background: 'rgba(255,107,91,.15)', color: '#ffd7d1', borderRadius: 10, padding: '8px 12px', fontSize: 12.5 }}>{err}</div>
+      )}
+      {more > 0 && state.pois && !sheet && !err && !geoErr && (
+        <div style={{ position: 'absolute', top: 110, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+          <div style={{ background: 'rgba(31,36,51,.86)', color: '#fff', borderRadius: 999, padding: '6px 13px', fontSize: 12.5, fontWeight: 600, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }}>
+            +{more.toLocaleString('en-US')} more {more === 1 ? 'place' : 'places'} here · zoom in
+          </div>
+        </div>
       )}
       {geoErr && (
         <div style={{ position: 'absolute', top: err ? 150 : 110, left: 16, right: 16, background: 'rgba(255,107,91,.15)', color: '#ffd7d1', borderRadius: 10, padding: '8px 12px', fontSize: 12.5, textAlign: 'center' }}>{geoErr}</div>
