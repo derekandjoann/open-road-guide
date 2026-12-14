@@ -63,6 +63,13 @@ const fc = (features) => ({ type: 'FeatureCollection', features });
 // Zoom at which a place's pin and its name first show, by rank.
 const RANK_PIN_ZOOM = { 1: 0, 2: 7, 3: 10 };
 const RANK_NAME_ZOOM = { 1: 5, 2: 9, 3: 11 };
+// Kinds of place a visitor can narrow the map to (the families of the kinds table).
+const FAMILIES = [
+  ['parks', 'Parks'], ['nature', 'Nature'], ['scenic', 'Scenic'], ['family', 'Family fun'], ['museums', 'Museums'],
+  ['history', 'History'], ['sport', 'Sport'], ['food', 'Food & drink'], ['towns', 'Towns'], ['roadside', 'Roadside'],
+  ['lodging', 'Stays'], ['events', 'Events'],
+];
+const zoomFilter = (prop, fam) => (fam ? ['all', ['<=', ['get', prop], ['zoom']], ['==', ['get', 'fam'], fam]] : ['<=', ['get', prop], ['zoom']]);
 
 export default function MapPage() {
   const mapContainer = useRef(null);
@@ -79,6 +86,10 @@ export default function MapPage() {
   const [locating, setLocating] = useState(false);
   const [geoErr, setGeoErr] = useState('');
   const [more, setMore] = useState(0); // places in view whose pins wait for a closer zoom
+  const [inView, setInView] = useState(0); // every place in view, shown or not
+  const [fam, setFam] = useState(''); // '' = every kind of place
+  const famRef = useRef('');
+  const countRef = useRef(null);
 
   // Init map once.
   useEffect(() => {
@@ -113,6 +124,7 @@ export default function MapPage() {
         // Kept in the { data } shape the overlay builders below already expect,
         // so none of the assembly logic had to change.
         const poiR = { data: payload.pois || [] };
+        const kindFam = new Map((payload.kinds || []).map((k) => [k.slug, k.family]));
         const routeR = { data: payload.routes || [] };
         const regionR = { data: payload.regions || [] };
         const regionPoiR = { data: payload.regionPois || [] };
@@ -128,7 +140,7 @@ export default function MapPage() {
           .map((p) => ({
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [p.longitude, p.latitude] },
-            properties: { kind: 'poi', slug: p.slug, name: p.name, category: p.category || '', tagline: p.tagline || '', color: getCategoryColor(p.category), thumb: thumbImage(p, 160), rank: p.rank || 3, minz: RANK_PIN_ZOOM[p.rank || 3], lz: RANK_NAME_ZOOM[p.rank || 3] },
+            properties: { kind: 'poi', slug: p.slug, name: p.name, category: p.category || '', tagline: p.tagline || '', color: getCategoryColor(p.category), thumb: thumbImage(p, 160), rank: p.rank || 3, minz: RANK_PIN_ZOOM[p.rank || 3], lz: RANK_NAME_ZOOM[p.rank || 3], fam: kindFam.get(p.kind) || '', hasThumb: hasThumbImage(p) },
           }));
 
         // Routes
@@ -329,13 +341,17 @@ export default function MapPage() {
     // "+N more" hint: places inside the view that this zoom does not show yet.
     const countHidden = () => {
       try {
-        const z = Math.floor(map.getZoom()); const bb = map.getBounds(); let n = 0;
+        const z = Math.floor(map.getZoom()); const bb = map.getBounds(); const fm = famRef.current; let n = 0; let all = 0;
         for (const f of data.poiFC.features) {
-          if (f.properties.minz > z && bb.contains(f.geometry.coordinates)) n++;
+          if (fm && f.properties.fam !== fm) continue;
+          if (!bb.contains(f.geometry.coordinates)) continue;
+          all++;
+          if (f.properties.minz > z) n++;
         }
-        setMore(n);
-      } catch (e) { setMore(0); }
+        setMore(n); setInView(all);
+      } catch (e) { setMore(0); setInView(0); }
     };
+    countRef.current = countHidden;
     map.on('moveend', countHidden);
     countHidden();
 
@@ -433,6 +449,31 @@ export default function MapPage() {
     if (userMarkerRef.current) { userMarkerRef.current.remove(); userMarkerRef.current = null; }
   }, [sheet]);
 
+  // Narrow the pins, names, hint and list to one kind of place ('' = all).
+  function pickFam(next) {
+    famRef.current = next; setFam(next);
+    const map = mapRef.current;
+    if (map) {
+      if (map.getLayer('pois-layer')) map.setFilter('pois-layer', zoomFilter('minz', next));
+      if (map.getLayer('pois-labels')) map.setFilter('pois-labels', zoomFilter('lz', next));
+    }
+    if (countRef.current) countRef.current();
+  }
+
+  // Every place inside the current view, famous first, whether or not its pin shows yet.
+  function openList() {
+    const map = mapRef.current;
+    if (!map || !data) return;
+    const bb = map.getBounds(); const fm = famRef.current;
+    const rows = [];
+    for (const f of data.poiFC.features) {
+      if (fm && f.properties.fam !== fm) continue;
+      if (bb.contains(f.geometry.coordinates)) rows.push(f.properties);
+    }
+    rows.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+    setSheet({ kind: 'inview', total: rows.length, list: rows.slice(0, 150) });
+  }
+
   function toggle(layer) {
     const next = { ...state, [layer]: !state[layer] };
     setState(next);
@@ -491,6 +532,8 @@ export default function MapPage() {
       sheetEl = markerSheet(close, sheet);
     } else if (k === 'nearme') {
       sheetEl = nearmeSheet(close, sheet.list || []);
+    } else if (k === 'inview') {
+      sheetEl = inviewSheet(close, sheet.list || [], sheet.total || 0, (FAMILIES.find((x) => x[0] === fam) || [])[1]);
     }
   }
 
@@ -499,6 +542,8 @@ export default function MapPage() {
       <style>{`
         .nm-toggle{flex:0 0 auto;display:flex;align-items:center;gap:7px;border-radius:999px;padding:7px 13px 7px 10px;font-size:13px;font-weight:500;cursor:pointer;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#cdd0e0;transition:all .15s}
         .nm-toggle[aria-pressed="true"]{background:#fff;color:#1a1a2e;border-color:#fff}
+        .nm-chip{flex:0 0 auto;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid rgba(255,255,255,.16);background:transparent;color:#b9bdd3;font-family:'Outfit',sans-serif}
+        .nm-chip[aria-pressed="true"]{background:#4ECDC4;color:#10202a;border-color:#4ECDC4;font-weight:600}
         .nm-sheet{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:0 10px 10px;animation:nmUp .28s cubic-bezier(.3,.8,.3,1)}
         @keyframes nmUp{from{transform:translateY(110%)}to{transform:translateY(0)}}
       `}</style>
@@ -519,6 +564,15 @@ export default function MapPage() {
         ))}
       </div>
 
+      {state.pois && data && (
+        <div style={{ display: 'flex', gap: 6, padding: '0 14px 10px', overflowX: 'auto', flex: '0 0 auto' }}>
+          <button className="nm-chip" aria-pressed={fam === ''} onClick={() => pickFam('')}>All places</button>
+          {FAMILIES.map(([key, label]) => (
+            <button key={key} className="nm-chip" aria-pressed={fam === key} onClick={() => pickFam(fam === key ? '' : key)}>{label}</button>
+          ))}
+        </div>
+      )}
+
       <div ref={mapContainer} style={{ flex: '1 1 auto', width: '100%' }} />
 
       {!data && !err && (
@@ -528,7 +582,7 @@ export default function MapPage() {
         <div style={{ position: 'absolute', top: 110, left: 16, right: 16, background: 'rgba(255,107,91,.15)', color: '#ffd7d1', borderRadius: 10, padding: '8px 12px', fontSize: 12.5 }}>{err}</div>
       )}
       {more > 0 && state.pois && !sheet && !err && !geoErr && (
-        <div style={{ position: 'absolute', top: 110, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+        <div style={{ position: 'absolute', top: 148, left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
           <div style={{ background: 'rgba(31,36,51,.86)', color: '#fff', borderRadius: 999, padding: '6px 13px', fontSize: 12.5, fontWeight: 600, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }}>
             +{more.toLocaleString('en-US')} more {more === 1 ? 'place' : 'places'} here · zoom in
           </div>
@@ -536,6 +590,19 @@ export default function MapPage() {
       )}
       {geoErr && (
         <div style={{ position: 'absolute', top: err ? 150 : 110, left: 16, right: 16, background: 'rgba(255,107,91,.15)', color: '#ffd7d1', borderRadius: 10, padding: '8px 12px', fontSize: 12.5, textAlign: 'center' }}>{geoErr}</div>
+      )}
+
+      {data && !sheet && state.pois && inView > 0 && (
+        <button
+          onClick={openList}
+          aria-label="List the places in view"
+          style={{ position: 'fixed', right: 14, bottom: 16, zIndex: 20, display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', color: '#1a1a2e', border: 'none', borderRadius: 999, padding: '11px 15px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,.3)', fontFamily: "'Outfit', sans-serif" }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1a1a2e" strokeWidth="2.4" strokeLinecap="round">
+            <line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="20" y2="18" />
+          </svg>
+          List · {inView.toLocaleString('en-US')}
+        </button>
       )}
 
       {data && !sheet && (
@@ -607,6 +674,39 @@ function markerSheet(close, m) {
         {m.slug ? (
           <a href={`/marker/${m.slug}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, color: '#1a1a2e', textDecoration: 'none', borderBottom: '1px solid #d8d2c4', paddingBottom: 1 }}>Read the marker&rsquo;s story →</a>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+function inviewSheet(close, list, total, famLabel) {
+  return (
+    <div className="nm-sheet">
+      <div style={{ maxWidth: 680, margin: '0 auto', background: '#fff', borderRadius: '20px 20px 16px 16px', boxShadow: '0 -10px 40px rgba(0,0,0,.28)', padding: '14px 16px 16px', position: 'relative' }}>
+        <div style={{ width: 38, height: 4, borderRadius: 2, background: '#e2ddd2', margin: '2px auto 12px' }} />
+        <button onClick={close} aria-label="Close" style={{ position: 'absolute', top: 13, right: 14, width: 30, height: 30, border: 'none', borderRadius: '50%', background: '#f3f0e8', color: '#6b7280', fontSize: 17, cursor: 'pointer', lineHeight: 1 }}>×</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 10.5, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: '#0f8f86' }}>
+          <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#4ECDC4', display: 'inline-block' }} />In this view{famLabel ? ` · ${famLabel}` : ''}
+        </div>
+        <h2 style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 21, margin: '6px 0 2px', lineHeight: 1.12 }}>{total.toLocaleString('en-US')} {total === 1 ? 'place' : 'places'}</h2>
+        {total > list.length && (
+          <p style={{ fontSize: 12.5, lineHeight: 1.4, color: '#6b7280', margin: '4px 0 0' }}>Showing the first {list.length}, best known first. Zoom in to narrow the list.</p>
+        )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '50dvh', overflowY: 'auto', margin: '10px 0 0' }}>
+          {list.map((r) => (
+            <Link key={r.slug} href={`/poi/${r.slug}`} style={{ display: 'flex', gap: 11, alignItems: 'center', textDecoration: 'none', color: 'inherit', background: '#f9f7f1', border: '1px solid #ece9e2', borderRadius: 13, padding: 8 }}>
+              {r.hasThumb
+                ? <img src={r.thumb} alt="" loading="lazy" style={{ width: 54, height: 54, borderRadius: 9, objectFit: 'cover', flex: '0 0 auto' }} />
+                : <div style={{ width: 54, height: 54, borderRadius: 9, background: getCategoryColor(r.category), flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>{getCategoryEmoji(r.category)}</div>}
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 15.5, lineHeight: 1.15, color: '#1a1a2e' }}>{r.name}</div>
+                <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <span style={{ color: getCategoryColor(r.category), fontWeight: 600 }}>{cap(r.category)}</span>{r.tagline ? ` · ${r.tagline}` : ''}
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
       </div>
     </div>
   );
