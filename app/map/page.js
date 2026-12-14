@@ -296,7 +296,7 @@ export default function MapPage() {
         id: 'pois-layer', type: 'circle', source: 'pois',
         filter: ['<=', ['get', 'minz'], ['zoom']],
         layout: { visibility: vis(state.pois), 'circle-sort-key': ['-', 0, ['get', 'rank']] },
-        paint: { 'circle-radius': ['match', ['get', 'rank'], 1, 7, 2, 5.5, 4.5], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['match', ['get', 'rank'], 1, 2, 1.6] },
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, ['match', ['get', 'rank'], 1, 4, 2, 3.5, 3], 8, ['match', ['get', 'rank'], 1, 7, 2, 5.5, 4.5]], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 1, 8, ['match', ['get', 'rank'], 1, 2, 1.6]] },
       });
       map.addLayer({
         id: 'pois-labels', type: 'symbol', source: 'pois',
