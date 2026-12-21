@@ -77,6 +77,9 @@ export async function generateMetadata({ params }) {
     title: { absolute: title },
     description,
     alternates: { canonical: url },
+    // Stories waiting for a rewrite stay up for visitors but ask search
+    // engines not to list them (stories.noindex, set in the database).
+    robots: story.noindex ? { index: false, follow: true } : undefined,
     openGraph: {
       title,
       description,

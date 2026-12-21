@@ -126,6 +126,9 @@ export async function generateMetadata({ params }) {
     title: { absolute: title },
     description,
     alternates: { canonical: url },
+    // Thin places waiting for more detail stay up for visitors but ask search
+    // engines not to list them (pois.noindex, set in the database).
+    robots: poi.noindex ? { index: false, follow: true } : undefined,
     openGraph: {
       title,
       description,

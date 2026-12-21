@@ -44,6 +44,10 @@ async function fetchAll(table, columns, applyFilters) {
 
 const published = (q) => q.eq('published', true);
 
+// Places and stories marked noindex are left out: the sitemap should only
+// list pages we want search engines to index.
+const publishedIndexable = (q) => q.eq('published', true).eq('noindex', false);
+
 // Only described markers have pages — the quality bar is the point. Markers
 // carry no updated_at column, so their entries take the build date.
 // has_page (a generated column) replaces the description <> '' test, which
@@ -79,8 +83,8 @@ export default async function sitemap() {
   ];
 
   const [pois, stories, routes, regions, states, markers, tags, itineraries, trails] = await Promise.all([
-    fetchAll('pois', 'slug, updated_at', published),
-    fetchAll('stories', 'slug, updated_at', published),
+    fetchAll('pois', 'slug, updated_at', publishedIndexable),
+    fetchAll('stories', 'slug, updated_at', publishedIndexable),
     fetchAll('routes', 'slug, updated_at', published),
     fetchAll('regions', 'slug, updated_at', published),
     fetchAll('states', 'slug, updated_at', published),
