@@ -95,8 +95,8 @@ export default function Footer() {
           </Link>
           <p style={s.brandBlurb}>
             An editorial road-trip guide, state by state — the drives, the
-            places, and the roadside history worth pulling over for. Researched,
-            written, and driven one state at a time.
+            places, and the roadside history worth pulling over for. Researched
+            and written one state at a time.
           </p>
         </div>
 
