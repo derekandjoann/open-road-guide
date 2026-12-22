@@ -9,6 +9,7 @@ import InArticleAd from '../../../components/InArticleAd';
 import { parseInlineLinks } from '../../../lib/parseInlineLinks';
 import { countyHref, countyLabel } from '../../../lib/county';
 import { sourceLabel } from '../../../lib/sources';
+import ProseBlocks from '../../../components/ProseBlocks';
 
 // Render every marker page on demand (server-side) rather than statically at
 // build time, matching the POI and route pages. Marker descriptions land in
@@ -41,7 +42,7 @@ const BASE = 'https://openroadguide.com';
 // One read per page view: cache() shares the row between the page and its
 // metadata instead of asking the database twice.
 const MARKER_COLS =
-  'id, name, slug, latitude, longitude, erected_by, year_erected, note, source, external_id, city, county, theme, commemorates, marker_type, source_url, hmdb_url, state, description, inscription, parked, facet';
+  'id, name, slug, latitude, longitude, erected_by, year_erected, note, source, external_id, city, county, theme, commemorates, marker_type, source_url, hmdb_url, state, description, inscription, parked, facet, noindex, article, seo_title, seo_description';
 
 const fetchMarkerBySlug = cache(async (slug) => {
   const data = need(await supabase
@@ -151,14 +152,18 @@ export async function generateMetadata({ params }) {
     return { title: { absolute: 'Marker not found | Open Road Guide' } };
   }
 
-  const title = `${marker.name} — ${marker.state} Historical Marker | Open Road Guide`;
-  const description = metaDescription(toPlainText(marker.description));
+  const title = marker.seo_title
+    ? `${marker.seo_title} | Open Road Guide`
+    : `${marker.name} — ${marker.state} Historical Marker | Open Road Guide`;
+  const description = marker.seo_description || metaDescription(toPlainText(marker.description));
   const url = `${BASE}/marker/${slug}`;
 
   return {
     title: { absolute: title },
     description,
     alternates: { canonical: url },
+    // Quiet pages stay on the site and the map but out of search engines.
+    robots: marker.noindex ? { index: false, follow: true } : undefined,
     openGraph: {
       title,
       description,
@@ -358,7 +363,9 @@ export default async function MarkerPage({ params }) {
         <ListenButton
           parts={[
             marker.name,
-            toPlainText(marker.description),
+            marker.article
+              ? toPlainText(marker.article.split(/\n\nSources: /)[0].replace(/^## /gm, '').replace(/\*\*/g, ''))
+              : toPlainText(marker.description),
             marker.inscription
               ? `The marker reads: ${marker.inscription.replace(/\[[^\]]*\]/g, ' ')}`
               : '',
@@ -368,11 +375,20 @@ export default async function MarkerPage({ params }) {
 
       {/* The editorial description — the reason this page exists */}
       <section style={styles.section}>
-        {descriptionBlocks.map((p, i) => (
-          <p key={i} style={styles.bodyText}>
-            {parseInlineLinks(p)}
-          </p>
-        ))}
+        {marker.article ? (
+          <ProseBlocks
+            text={marker.article}
+            headingStyle={styles.articleHeading}
+            textStyle={styles.bodyText}
+            sourceStyle={styles.articleSources}
+          />
+        ) : (
+          descriptionBlocks.map((p, i) => (
+            <p key={i} style={styles.bodyText}>
+              {parseInlineLinks(p)}
+            </p>
+          ))
+        )}
       </section>
 
       {/* The plaque's own text */}
@@ -541,6 +557,14 @@ const styles = {
     margin: '0 0 1rem 0',
     color: COLORS.ink,
   },
+  articleHeading: {
+    fontFamily: "'Fraunces', Georgia, serif",
+    fontSize: 'clamp(1.35rem, 3.5vw, 1.8rem)',
+    fontWeight: 600,
+    margin: '2rem 0 1rem 0',
+    color: COLORS.ink,
+  },
+  articleSources: { fontSize: '0.9rem', lineHeight: 1.6, color: COLORS.warmGray, margin: '1.75rem 0 0 0' },
   bodyText: {
     fontSize: '1.08rem',
     lineHeight: 1.75,

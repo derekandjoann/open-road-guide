@@ -56,6 +56,8 @@ const describedMarkers = (q) =>
   q
     .not('slug', 'is', null)
     .eq('has_page', true)
+    // Markers hidden from search engines are not listed.
+    .eq('noindex', false)
     // Parked markers were taken off the site; keep them out of the sitemap.
     .or('parked.is.null,parked.eq.false');
 

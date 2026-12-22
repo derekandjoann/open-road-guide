@@ -6,7 +6,8 @@ import MapView from '../../../../components/MapView';
 import { thumbImage } from '../../../../lib/images';
 import { snippet } from '../../../../lib/plainText';
 import { getCategoryColor } from '../../../../lib/categoryColors';
-import { shortName, plural, planLinkFor } from '../../../../lib/along';
+import { shortName, plural, planLinkFor, getHighwayGuide } from '../../../../lib/along';
+import ProseBlocks from '../../../../components/ProseBlocks';
 
 // Along the Way: one highway in one state, e.g. /along/i-70/utah.
 // The places and told historical markers by the road, in the order a driver
@@ -28,6 +29,8 @@ const getSegment = cache(async (highway, state) => {
   if (!data) return null;
   return data;
 });
+
+const getGuide = cache(getHighwayGuide);
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 
@@ -73,8 +76,9 @@ export async function generateMetadata({ params }) {
   if (!d) return { title: { absolute: 'Highway not found | Open Road Guide' } };
   const name = shortName(d.highway_slug);
   const url = `${BASE}/along/${highway}/${state}`;
-  const title = `${name} in ${d.state}: Stops Along the Way | Open Road Guide`;
-  const description = metaDescription(d);
+  const guide = await getGuide(highway, state);
+  const title = `${guide?.seo_title || `${name} in ${d.state}: Stops Along the Way`} | Open Road Guide`;
+  const description = guide?.seo_description || metaDescription(d);
   return {
     title: { absolute: title },
     description,
@@ -90,6 +94,7 @@ export default async function AlongSegmentPage({ params }) {
   const d = await getSegment(highway, state);
   if (!d) notFound();
 
+  const guide = await getGuide(highway, state);
   const name = shortName(d.highway_slug);
   const pageUrl = `${BASE}/along/${highway}/${state}`;
   const planHref = planLinkFor(d);
@@ -181,6 +186,12 @@ export default async function AlongSegmentPage({ params }) {
           </Link>
         )}
       </header>
+
+      {guide && (
+        <section style={styles.guide}>
+          <ProseBlocks text={guide.body} headingStyle={styles.guideH} textStyle={styles.guideP} sourceStyle={styles.guideS} />
+        </section>
+      )}
 
       <section style={{ marginBottom: '2.5rem' }}>
         <MapView pois={mapPois} historicalMarkers={mapMarkers} routeLine={d.line} height="440px" />
@@ -278,6 +289,10 @@ const styles = {
   title: { fontFamily: SERIF, fontSize: 'clamp(2.3rem, 7vw, 3.8rem)', fontWeight: 600, margin: '0 0 0.8rem', lineHeight: 1.05 },
   tagline: { fontFamily: SERIF, fontStyle: 'italic', fontSize: 'clamp(1.05rem, 2.2vw, 1.25rem)', color: '#3a3a4e', margin: '0 0 1.2rem', lineHeight: 1.5 },
   btn: { display: 'inline-block', background: COLORS.ink, color: '#fff', borderRadius: '999px', padding: '0.7rem 1.3rem', fontWeight: 600, fontSize: '0.95rem', textDecoration: 'none' },
+  guide: { marginBottom: '2.5rem' },
+  guideH: { fontFamily: SERIF, fontSize: '1.6rem', fontWeight: 600, margin: '0 0 1rem' },
+  guideP: { fontSize: '1.05rem', lineHeight: 1.7, margin: '0 0 1.1rem', color: '#2a2a3e' },
+  guideS: { fontSize: '0.9rem', lineHeight: 1.6, color: COLORS.warmGray, margin: '1.5rem 0 0' },
   credit: { fontSize: '0.8rem', color: COLORS.warmGray, marginTop: '0.5rem', lineHeight: 1.45 },
   h2: { fontFamily: SERIF, fontSize: '1.6rem', fontWeight: 600, margin: '0 0 1rem' },
   h3: { fontFamily: SERIF, fontSize: '1.25rem', fontWeight: 600, margin: '0 0 0.75rem' },

@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { db as supabase, need } from '../../../lib/db';
-import { shortName, plural } from '../../../lib/along';
+import { shortName, plural, getHighwayGuide } from '../../../lib/along';
+import ProseBlocks from '../../../components/ProseBlocks';
 
 // One highway, state by state, e.g. /along/i-70.
 export const revalidate = 86400;
@@ -21,6 +22,8 @@ const getDirectory = cache(async () => {
   return data;
 });
 
+const getGuide = cache(getHighwayGuide);
+
 async function getHighway(highway) {
   if (!/^(i|us)-[a-z0-9]{1,4}$/.test(highway)) return null;
   const segs = (await getDirectory()).filter((s) => s.highway_slug === highway);
@@ -35,8 +38,9 @@ export async function generateMetadata({ params }) {
   const miles = segs.reduce((n, s) => n + Number(s.miles), 0);
   const stops = segs.reduce((n, s) => n + s.places_n + s.markers_n, 0);
   const url = `${BASE}/along/${highway}`;
-  const title = `${name}: Stops Along the Way, State by State | Open Road Guide`;
-  const description = `${name} through ${plural(segs.length, 'state', 'states')} in this guide: about ${plural(Math.round(miles), 'mile', 'miles')} and ${plural(stops, 'place and marker', 'places and markers')} to stop at, in road order.`;
+  const guide = await getGuide(highway, '');
+  const title = `${guide?.seo_title || `${name}: Stops Along the Way, State by State`} | Open Road Guide`;
+  const description = guide?.seo_description || `${name} through ${plural(segs.length, 'state', 'states')} in this guide: about ${plural(Math.round(miles), 'mile', 'miles')} and ${plural(stops, 'place and marker', 'places and markers')} to stop at, in road order.`;
   return {
     title: { absolute: title },
     description,
@@ -52,6 +56,7 @@ export default async function HighwayPage({ params }) {
   const segs = await getHighway(highway);
   if (!segs) notFound();
   const name = shortName(highway);
+  const guide = await getGuide(highway, '');
   const full = segs[0].highway_name;
   const dir = segs[0].direction;
   const url = `${BASE}/along/${highway}`;
@@ -93,10 +98,16 @@ export default async function HighwayPage({ params }) {
         <div style={styles.eyebrow}>Along the Way · {full}</div>
         <h1 style={styles.title}>{name}, state by state</h1>
         <p style={styles.tagline}>
-          {name} through the {plural(segs.length, 'state', 'states')} this guide covers, {dir}. Open a state for its places and
+          {name} through the {plural(segs.length, 'state', 'states')} this guide covers{dir ? `, ${dir}` : ''}. Open a state for its places and
           historical markers in the order you reach them.
         </p>
       </header>
+      {guide && (
+        <section style={styles.guide}>
+          <ProseBlocks text={guide.body} headingStyle={styles.guideH} textStyle={styles.guideP} sourceStyle={styles.guideS} />
+        </section>
+      )}
+
       <ol style={styles.list}>
         {segs.map((s) => (
           <li key={s.state_slug} style={{ listStyle: 'none' }}>
@@ -131,6 +142,10 @@ const styles = {
   eyebrow: { fontSize: '0.85rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#2a9d94', marginBottom: '0.6rem' },
   title: { fontFamily: SERIF, fontSize: 'clamp(2.3rem, 7vw, 3.8rem)', fontWeight: 600, margin: '0 0 0.8rem', lineHeight: 1.05 },
   tagline: { fontFamily: SERIF, fontStyle: 'italic', fontSize: 'clamp(1.05rem, 2.2vw, 1.25rem)', color: '#3a3a4e', margin: 0, lineHeight: 1.5 },
+  guide: { marginBottom: '2.5rem' },
+  guideH: { fontFamily: SERIF, fontSize: '1.6rem', fontWeight: 600, margin: '0 0 1rem' },
+  guideP: { fontSize: '1.05rem', lineHeight: 1.7, margin: '0 0 1.1rem', color: '#2a2a3e' },
+  guideS: { fontSize: '0.9rem', lineHeight: 1.6, color: COLORS.warmGray, margin: '1.5rem 0 0' },
   list: { display: 'flex', flexDirection: 'column', gap: '0.7rem', padding: 0, margin: '0 0 2rem' },
   card: { display: 'block', padding: '0.9rem 1.1rem', background: '#fff', border: '1px solid #ececec', borderLeft: `4px solid ${COLORS.teal}`, borderRadius: '12px', textDecoration: 'none', color: COLORS.ink },
   cardTitle: { fontFamily: SERIF, fontSize: '1.2rem', fontWeight: 600, lineHeight: 1.2 },
