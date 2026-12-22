@@ -1279,7 +1279,7 @@ export default async function PoiDetailPage({ params }) {
           color: 'rgba(255,255,255,0.35)',
           maxWidth: '400px',
           margin: '0 auto',
-        }}>Built with love for the open road. More states coming soon.</p>
+        }}>Built with love for the open road.</p>
       </footer>
     </div>
   );

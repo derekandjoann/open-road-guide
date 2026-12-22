@@ -50,10 +50,15 @@ export default function AboutPage() {
         </p>
         <p style={p}>
           The aim is simple: build the road-trip guide I always wanted and could never quite find —
-          one that tells you not just where to stop, but why the place is worth stopping for. Every
-          point of interest and every story here is researched first and checked against real sources
-          before it goes up. I would rather leave something out than make it up. Utah is the first
-          state mapped in full; more of the country is on the way.
+          one that tells you not just where to stop, but why the place is worth stopping for. Stories
+          and places are researched before they go up, and I am adding the sources to the bottom of
+          each page so you can check them for yourself. I would rather leave something out than make
+          it up.
+        </p>
+        <p style={p}>
+          The guide now has places in all 50 states and historical markers in 28 of them. The
+          coverage is uneven: some states have hundreds of entries and others only a few dozen, and I
+          keep adding to the thin ones.
         </p>
         <p style={{ ...p, marginBottom: 0 }}>
           If you spot an error, know a story I have missed, or just want to talk roads, write to me at{' '}
@@ -80,7 +85,7 @@ export default function AboutPage() {
           Open Road Guide
         </div>
         <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.35)', maxWidth: '400px', margin: '0 auto' }}>
-          Built with love for the open road. More states coming soon.
+          Built with love for the open road.
         </p>
       </footer>
     </div>

@@ -108,7 +108,7 @@ export default function MileMarkersSignup({ variant = 'story' }) {
           Sign up
         </button>
       </form>
-      <p style={s.fineprint}>Free. Monthly. Written by a person.</p>
+      <p style={s.fineprint}>Free. Monthly.</p>
     </div>
   );
 }
