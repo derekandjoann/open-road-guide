@@ -8,6 +8,7 @@ import ListenButton from '../../../components/ListenButton';
 import InArticleAd from '../../../components/InArticleAd';
 import { parseInlineLinks } from '../../../lib/parseInlineLinks';
 import { countyHref, countyLabel } from '../../../lib/county';
+import { sourceLabel } from '../../../lib/sources';
 
 // Render every marker page on demand (server-side) rather than statically at
 // build time, matching the POI and route pages. Marker descriptions land in
@@ -450,7 +451,7 @@ export default async function MarkerPage({ params }) {
       <InArticleAd />
 
       {/* Source credit */}
-      {marker.source_url && (
+      {sourceLabel(marker.source_url) && (
         <footer style={styles.sourceLine}>
           Marker record:{' '}
           <a
@@ -459,7 +460,7 @@ export default async function MarkerPage({ params }) {
             rel="noopener noreferrer"
             style={styles.link}
           >
-            {marker.source || 'source'}
+            {sourceLabel(marker.source_url)}
           </a>
         </footer>
       )}

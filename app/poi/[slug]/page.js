@@ -10,6 +10,7 @@ import PoiMap from './PoiMap';
 import { heroImage, hasHeroImage, thumbImage, hasThumbImage } from '../../../lib/images';
 import { snippet } from '../../../lib/plainText';
 import { countyHref, countyLabel } from '../../../lib/county';
+import { sourceList } from '../../../lib/sources';
 
 // Render every POI on demand (server-side) rather than statically at build
 // time. This is deliberate: POI prose lives in Supabase and is edited
@@ -838,6 +839,18 @@ export default async function PoiDetailPage({ params }) {
                 );
               })}
             </div>
+            {/* The pages this write-up was checked against (pois.sources) */}
+            {sourceList(poi.sources).length > 0 && (
+              <p style={{ fontSize: '14px', color: '#666', lineHeight: 1.7, margin: '8px 0 0 0' }}>
+                Sources:{' '}
+                {sourceList(poi.sources).map((src, i) => (
+                  <Fragment key={src.url}>
+                    {i > 0 && '; '}
+                    <a href={src.url} target="_blank" rel="noopener noreferrer" style={{ color: '#666', textDecoration: 'underline', overflowWrap: 'anywhere' }}>{src.label}</a>
+                  </Fragment>
+                ))}
+              </p>
+            )}
           </section>
         )}
 
