@@ -260,7 +260,7 @@ function StoryCard({ story, variant }) {
         {story.subtitle && (
           <p style={styles.cardSubtitle}>{story.subtitle}</p>
         )}
-        {story.excerpt && (
+        {story.excerpt && story.excerpt.trim() !== (story.subtitle || '').trim() && (
           <p style={styles.cardExcerpt}>{story.excerpt}</p>
         )}
         <div style={styles.cardMeta}>

@@ -255,7 +255,7 @@ export default async function StoryPage({ params }) {
           {story.subtitle && (
             <h2 style={styles.subtitle}>{story.subtitle}</h2>
           )}
-          {story.excerpt && (
+          {story.excerpt && story.excerpt.trim() !== (story.subtitle || '').trim() && (
             <p style={styles.excerpt}>{story.excerpt}</p>
           )}
           <ListenButton parts={[story.title, story.subtitle || '', toPlainText(story.body || '')]} />
