@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { db as supabase, need } from '../../../lib/db';
 import { shortName, plural, getHighwayGuide } from '../../../lib/along';
+import { nationalListed } from '../../../lib/listingIndex';
 import ProseBlocks from '../../../components/ProseBlocks';
 
 // One highway, state by state, e.g. /along/i-70.
@@ -45,7 +46,7 @@ export async function generateMetadata({ params }) {
     title: { absolute: title },
     description,
     alternates: { canonical: url },
-    robots: segs.some((s) => s.indexable) ? undefined : { index: false, follow: true },
+    robots: segs.some((s) => s.indexable) && nationalListed(highway, Boolean(guide)) ? undefined : { index: false, follow: true },
     openGraph: { title, description, type: 'website', url, siteName: 'Open Road Guide' },
     twitter: { card: 'summary', title, description },
   };

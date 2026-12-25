@@ -1,7 +1,7 @@
 import { db as supabase, DbUnavailableError } from '../lib/db';
 import { COUNTY_INDEX_MIN } from '../lib/county';
 import { TOWN_INDEX_MIN, isTownName } from '../lib/town';
-import { countyListed, townListed, highwayListed } from '../lib/listingIndex';
+import { countyListed, townListed, highwayListed, nationalListed } from '../lib/listingIndex';
 
 const BASE = 'https://openroadguide.com';
 
@@ -50,7 +50,7 @@ const published = (q) => q.eq('published', true);
 const publishedIndexable = (q) => q.eq('published', true).eq('noindex', false);
 
 // Only described markers have pages — the quality bar is the point. Markers
-// carry no updated_at column, so their entries take the build date.
+// carry no updated_at column, so their entries give no date.
 // has_page (a generated column) replaces the description <> '' test, which
 // read every long description and was one of the slow scans.
 const describedMarkers = (q) =>
@@ -71,18 +71,22 @@ const describedTags = (q) =>
     .neq('description', '');
 
 export default async function sitemap() {
-  const now = new Date();
+  // lastModified is given only where the database knows when the page's own
+  // content changed. A page without a true date gets none: stamping every
+  // rebuild with today's date told search engines that nothing dated here
+  // could be trusted.
+  const dated = (value) => (value ? { lastModified: new Date(value) } : {});
 
   const staticPages = [
-    { url: `${BASE}`, lastModified: now, changeFrequency: 'weekly', priority: 1.0 },
-    { url: `${BASE}/explore`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${BASE}/routes`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${BASE}/regions`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${BASE}/stories`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${BASE}/markers`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${BASE}/plan`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${BASE}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${BASE}/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${BASE}`, changeFrequency: 'weekly', priority: 1.0 },
+    { url: `${BASE}/explore`, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${BASE}/routes`, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${BASE}/regions`, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${BASE}/stories`, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${BASE}/markers`, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${BASE}/plan`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${BASE}/about`, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${BASE}/privacy`, changeFrequency: 'yearly', priority: 0.3 },
   ];
 
   const [pois, stories, routes, regions, states, markers, tags, itineraries, trails] = await Promise.all([
@@ -125,16 +129,20 @@ export default async function sitemap() {
     alongSegs = (Array.isArray(data) ? data : []).filter((s) => s.indexable);
     if (!data || data.length === 0) break;
   }
-  const alongHighways = [...new Set(alongSegs.map((s) => s.highway_slug))];
   // Of the state pages, only the ones search engines may index.
   const { data: guides, error: guideError } = await supabase
     .from('highway_guides')
-    .select('highway_slug, state_slug')
+    .select('highway_slug, state_slug, updated_at')
     .eq('published', true);
   if (guideError) throw new DbUnavailableError('sitemap highway guides', guideError);
-  const guided = new Set((guides || []).map((g) => `${g.highway_slug}/${g.state_slug}`));
+  const guided = new Map((guides || []).map((g) => [`${g.highway_slug}/${g.state_slug}`, g.updated_at]));
   const listedSegs = alongSegs.filter((s) =>
     highwayListed(s.highway_slug, s.state_slug, guided.has(`${s.highway_slug}/${s.state_slug}`))
+  );
+
+  // Highway pages for the whole road (no state): a guide, or an earned click.
+  const alongHighways = [...new Set(alongSegs.map((s) => s.highway_slug))].filter((h) =>
+    nationalListed(h, guided.has(`${h}/`))
   );
 
   // Town pages with at least TOWN_INDEX_MIN stops (same rule as their metadata).
@@ -156,14 +164,14 @@ export default async function sitemap() {
     .filter((row) => row.slug)
     .map((row) => ({
       url: `${BASE}/${row.slug}`,
-      lastModified: row.updated_at ? new Date(row.updated_at) : now,
+      ...dated(row.updated_at),
       changeFrequency: 'weekly',
       priority: 0.9,
     }));
 
   const toEntry = (prefix, priority, changeFrequency) => (row) => ({
     url: `${BASE}/${prefix}/${row.slug}`,
-    lastModified: row.updated_at ? new Date(row.updated_at) : now,
+    ...dated(row.updated_at),
     changeFrequency,
     priority,
   });
@@ -179,19 +187,18 @@ export default async function sitemap() {
     ...stories.filter((r) => r.slug).map(toEntry('story', 0.6, 'monthly')),
     ...counties.map((c) => ({
       url: `${BASE}/county/${c[1]}/${c[3]}`,
-      lastModified: now,
       changeFrequency: 'weekly',
       priority: 0.6,
     })),
-    ...(alongSegs.length ? [{ url: `${BASE}/along`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 }] : []),
-    ...alongHighways.map((h) => ({ url: `${BASE}/along/${h}`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 })),
+    ...(alongSegs.length ? [{ url: `${BASE}/along`, changeFrequency: 'weekly', priority: 0.8 }] : []),
+    ...alongHighways.map((h) => ({ url: `${BASE}/along/${h}`, ...dated(guided.get(`${h}/`)), changeFrequency: 'monthly', priority: 0.7 })),
     ...listedSegs.map((s) => ({
       url: `${BASE}/along/${s.highway_slug}/${s.state_slug}`,
-      lastModified: s.updated_at ? new Date(s.updated_at) : now,
+      ...dated(guided.get(`${s.highway_slug}/${s.state_slug}`) || s.updated_at),
       changeFrequency: 'weekly',
       priority: 0.7,
     })),
-    ...towns.map((t) => ({ url: `${BASE}/town/${t.state_slug}/${t.town_slug}`, lastModified: now, changeFrequency: 'weekly', priority: 0.6 })),
+    ...towns.map((t) => ({ url: `${BASE}/town/${t.state_slug}/${t.town_slug}`, changeFrequency: 'weekly', priority: 0.6 })),
     ...markers.filter((r) => r.slug).map(toEntry('marker', 0.6, 'yearly')),
     ...tags.filter((r) => r.slug).map(toEntry('tag', 0.5, 'monthly')),
   ];
