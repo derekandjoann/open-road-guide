@@ -7,6 +7,7 @@ import { thumbImage } from '../../../../lib/images';
 import { snippet } from '../../../../lib/plainText';
 import { countyLabel, COUNTY_INDEX_MIN } from '../../../../lib/county';
 import { townSlug, TOWN_PAGE_MIN } from '../../../../lib/town';
+import { countyListed } from '../../../../lib/listingIndex';
 
 // County pages: /county/<state>/<county>, e.g. /county/texas/travis.
 // Every place and historical marker in one county, with a map. Built on a
@@ -64,7 +65,7 @@ export async function generateMetadata({ params }) {
     total ? plural(total, 'historical marker', 'historical markers') : null,
   ].filter(Boolean);
   const description = `${bits.join(' and ')} in ${label}, ${d.state}, on one map, with the story behind each stop.`;
-  const indexable = places.length + told.length >= COUNTY_INDEX_MIN;
+  const indexable = places.length + told.length >= COUNTY_INDEX_MIN && countyListed(state, county);
   return {
     title: { absolute: title },
     description,

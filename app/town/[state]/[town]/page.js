@@ -7,6 +7,7 @@ import { thumbImage } from '../../../../lib/images';
 import { snippet } from '../../../../lib/plainText';
 import { countyLabel } from '../../../../lib/county';
 import { TOWN_INDEX_MIN, isTownName } from '../../../../lib/town';
+import { townListed } from '../../../../lib/listingIndex';
 import { shortName } from '../../../../lib/along';
 
 // Town pages: /town/<state>/<town>, e.g. /town/utah/moab.
@@ -52,7 +53,7 @@ export async function generateMetadata({ params }) {
   const url = `${BASE}/town/${state}/${town}`;
   const title = `${d.town}, ${d.state}: Places and Historical Markers | Open Road Guide`;
   const description = lede(d);
-  const indexable = d.places.length + d.markers.length >= TOWN_INDEX_MIN;
+  const indexable = d.places.length + d.markers.length >= TOWN_INDEX_MIN && townListed(state, town);
   return {
     title: { absolute: title },
     description,

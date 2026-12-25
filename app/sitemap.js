@@ -1,6 +1,7 @@
 import { db as supabase, DbUnavailableError } from '../lib/db';
 import { COUNTY_INDEX_MIN } from '../lib/county';
 import { TOWN_INDEX_MIN, isTownName } from '../lib/town';
+import { countyListed, townListed, highwayListed } from '../lib/listingIndex';
 
 const BASE = 'https://openroadguide.com';
 
@@ -107,7 +108,7 @@ export default async function sitemap() {
       continue;
     }
     counties = (Array.isArray(data) ? data : []).filter(
-      (c) => Number(c[5]) + Number(c[6]) >= COUNTY_INDEX_MIN
+      (c) => Number(c[5]) + Number(c[6]) >= COUNTY_INDEX_MIN && countyListed(c[1], c[3])
     );
   }
 
@@ -125,6 +126,16 @@ export default async function sitemap() {
     if (!data || data.length === 0) break;
   }
   const alongHighways = [...new Set(alongSegs.map((s) => s.highway_slug))];
+  // Of the state pages, only the ones search engines may index.
+  const { data: guides, error: guideError } = await supabase
+    .from('highway_guides')
+    .select('highway_slug, state_slug')
+    .eq('published', true);
+  if (guideError) throw new DbUnavailableError('sitemap highway guides', guideError);
+  const guided = new Set((guides || []).map((g) => `${g.highway_slug}/${g.state_slug}`));
+  const listedSegs = alongSegs.filter((s) =>
+    highwayListed(s.highway_slug, s.state_slug, guided.has(`${s.highway_slug}/${s.state_slug}`))
+  );
 
   // Town pages with at least TOWN_INDEX_MIN stops (same rule as their metadata).
   let towns = [];
@@ -135,7 +146,7 @@ export default async function sitemap() {
       if (attempt === 2) throw new DbUnavailableError('sitemap towns', error);
       continue;
     }
-    towns = (Array.isArray(data) ? data : []).filter((t) => t.places + t.told >= TOWN_INDEX_MIN && isTownName(t.town));
+    towns = (Array.isArray(data) ? data : []).filter((t) => t.places + t.told >= TOWN_INDEX_MIN && isTownName(t.town) && townListed(t.state_slug, t.town_slug));
     if (!data || data.length === 0) break;
   }
 
@@ -174,7 +185,7 @@ export default async function sitemap() {
     })),
     ...(alongSegs.length ? [{ url: `${BASE}/along`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 }] : []),
     ...alongHighways.map((h) => ({ url: `${BASE}/along/${h}`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 })),
-    ...alongSegs.map((s) => ({
+    ...listedSegs.map((s) => ({
       url: `${BASE}/along/${s.highway_slug}/${s.state_slug}`,
       lastModified: s.updated_at ? new Date(s.updated_at) : now,
       changeFrequency: 'weekly',

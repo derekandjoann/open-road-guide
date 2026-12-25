@@ -7,6 +7,7 @@ import { thumbImage } from '../../../../lib/images';
 import { snippet } from '../../../../lib/plainText';
 import { getCategoryColor } from '../../../../lib/categoryColors';
 import { shortName, plural, planLinkFor, getHighwayGuide } from '../../../../lib/along';
+import { highwayListed } from '../../../../lib/listingIndex';
 import ProseBlocks from '../../../../components/ProseBlocks';
 
 // Along the Way: one highway in one state, e.g. /along/i-70/utah.
@@ -83,7 +84,7 @@ export async function generateMetadata({ params }) {
     title: { absolute: title },
     description,
     alternates: { canonical: url },
-    robots: d.indexable ? undefined : { index: false, follow: true },
+    robots: d.indexable && highwayListed(highway, state, Boolean(guide)) ? undefined : { index: false, follow: true },
     openGraph: { title, description, type: 'website', url, siteName: 'Open Road Guide' },
     twitter: { card: 'summary', title, description },
   };
