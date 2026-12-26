@@ -7,6 +7,7 @@ import { parseInlineLinks } from '../../../lib/parseInlineLinks';
 import ListenButton from '../../../components/ListenButton';
 import InArticleAd from '../../../components/InArticleAd';
 import { toPlainText } from '../../../lib/plainText';
+import { hiddenPlaces, placeSlugsIn } from '../../../lib/hiddenPlaces';
 import { heroImage, hasHeroImage } from '../../../lib/images';
 
 // Rebuilt in the background at most once a day, so new content appears
@@ -100,15 +101,17 @@ export default async function StoryPage({ params }) {
 
   // Fetch related POIs (many-to-many via story_pois) and related routes
   // (via story_routes) in parallel.
-  const [poiRes, routeRes] = await Promise.all([
+  const [poiRes, routeRes, hidden] = await Promise.all([
+    // (third result: places linked in the text but kept out of search)
     supabase
       .from('story_pois')
-      .select('poi:pois(id, name, slug, tagline, nearest_city, category, published)')
+      .select('poi:pois(id, name, slug, tagline, nearest_city, category, published, noindex)')
       .eq('story_id', story.id),
     supabase
       .from('story_routes')
       .select('route:routes(id, name, slug, short_description, state, published)')
       .eq('story_id', story.id),
+    hiddenPlaces(placeSlugsIn(story.body)),
   ]);
 
   const poiData = need(poiRes, 'story places');
@@ -305,7 +308,7 @@ export default async function StoryPage({ params }) {
               const adHere = (paraNo === 3 || (paraNo > 3 && (paraNo - 3) % 7 === 0)) && i < blocks.length - 2;
               return (
                 <Fragment key={i}>
-                  <p style={styles.bodyPara}>{parseInlineLinks(block)}</p>
+                  <p style={styles.bodyPara}>{parseInlineLinks(block, hidden)}</p>
                   {adHere && <InArticleAd />}
                 </Fragment>
               );
@@ -323,6 +326,7 @@ export default async function StoryPage({ params }) {
                 <Link
                   key={poi.id}
                   href={`/poi/${poi.slug || toSlug(poi.name)}`}
+                  rel={poi.noindex ? 'nofollow' : undefined}
                   style={styles.relatedCard}
                 >
                   <div style={styles.relatedCardName}>{poi.name}</div>

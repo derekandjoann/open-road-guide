@@ -9,6 +9,7 @@ import InArticleAd from '../../../components/InArticleAd';
 import PoiMap from './PoiMap';
 import { heroImage, hasHeroImage, thumbImage, hasThumbImage } from '../../../lib/images';
 import { snippet } from '../../../lib/plainText';
+import { hiddenPlaces, placeSlugsIn, placeRel } from '../../../lib/hiddenPlaces';
 import { countyHref, countyLabel } from '../../../lib/county';
 import { sourceList } from '../../../lib/sources';
 
@@ -342,6 +343,12 @@ export default async function PoiDetailPage({ params }) {
       relatedPois = sameCategory || [];
     }
   }
+
+  // Which linked places (cards and text) are kept out of search results.
+  const hidden = await hiddenPlaces([
+    ...relatedPois.map((p) => p.slug),
+    ...placeSlugsIn(poi.description, poi.fun_fact),
+  ]);
 
   // Nearby historical markers (geo only). Capped at 30 mi so "nearby" stays
   // honest — roughly the radius the marker page uses for its own nearby lists.
@@ -771,7 +778,7 @@ export default async function PoiDetailPage({ params }) {
                   color: '#444',
                   lineHeight: 1.6,
                   fontStyle: 'italic',
-                }}>{parseInlineLinks(poi.fun_fact)}</div>
+                }}>{parseInlineLinks(poi.fun_fact, hidden)}</div>
               </div>
             </div>
           </div>
@@ -833,7 +840,7 @@ export default async function PoiDetailPage({ params }) {
                 const adHere = paraNo === 2 && descriptionBlocks.length >= 4 && !descriptionBlocks[i].startsWith('#');
                 return (
                   <Fragment key={i}>
-                    <p style={{ margin: '0 0 1.2em 0' }}>{parseInlineLinks(block)}</p>
+                    <p style={{ margin: '0 0 1.2em 0' }}>{parseInlineLinks(block, hidden)}</p>
                     {adHere && <InArticleAd />}
                   </Fragment>
                 );
@@ -1084,6 +1091,7 @@ export default async function PoiDetailPage({ params }) {
                   <a
                     key={rp.slug || rp.id}
                     href={`/poi/${rpSlug}`}
+                    rel={placeRel(`/poi/${rpSlug}`, hidden)}
                     style={{
                       background: '#fff',
                       borderRadius: '12px',

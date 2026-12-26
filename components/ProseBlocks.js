@@ -4,17 +4,17 @@ import { parseInlineLinks } from '../lib/parseInlineLinks';
 // Renders a written piece stored as plain text: blank lines split paragraphs,
 // "## " starts a heading, **words** are bold, [text](url) is a link, and a
 // last block that begins "Sources: " is set as the credit line.
-function inline(text) {
+function inline(text, hidden) {
   return text.split(/(\*\*[^*]+\*\*)/).map((part, i) =>
     /^\*\*[^*]+\*\*$/.test(part) ? (
-      <strong key={i}>{parseInlineLinks(part.slice(2, -2))}</strong>
+      <strong key={i}>{parseInlineLinks(part.slice(2, -2), hidden)}</strong>
     ) : (
-      <Fragment key={i}>{parseInlineLinks(part)}</Fragment>
+      <Fragment key={i}>{parseInlineLinks(part, hidden)}</Fragment>
     )
   );
 }
 
-export default function ProseBlocks({ text, headingStyle, textStyle, sourceStyle }) {
+export default function ProseBlocks({ text, headingStyle, textStyle, sourceStyle, hidden }) {
   const blocks = (text || '')
     .split(/\n\n+/)
     .map((b) => b.trim())
@@ -29,7 +29,7 @@ export default function ProseBlocks({ text, headingStyle, textStyle, sourceStyle
     }
     return (
       <p key={i} style={b.startsWith('Sources: ') ? sourceStyle || textStyle : textStyle}>
-        {inline(b)}
+        {inline(b, hidden)}
       </p>
     );
   });

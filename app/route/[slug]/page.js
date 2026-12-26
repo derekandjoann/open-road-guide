@@ -5,6 +5,7 @@ import { db as supabase, need } from '../../../lib/db';
 import MapView from '../../../components/MapView';
 import { heroImage, hasHeroImage } from '../../../lib/images';
 import { snippet } from '../../../lib/plainText';
+import { hiddenPlaces, placeSlugsIn, placeRel } from '../../../lib/hiddenPlaces';
 import { planHref } from '../../../lib/trip';
 import MakeTripMine from '../../../components/MakeTripMine';
 import InArticleAd from '../../../components/InArticleAd';
@@ -90,7 +91,7 @@ const COLORS = {
 
 // Render inline [label](href) markdown links within a plain-text string.
 // Internal links (starting with "/") use next/link; external links use <a>.
-function renderInline(text) {
+function renderInline(text, hidden) {
   const parts = [];
   const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
   let lastIndex = 0;
@@ -116,7 +117,7 @@ function renderInline(text) {
       );
     } else {
       parts.push(
-        <Link key={key++} href={href} style={styles.inlineLink}>
+        <Link key={key++} href={href} rel={placeRel(href, hidden)} style={styles.inlineLink}>
           {label}
         </Link>
       );
@@ -191,7 +192,7 @@ export default async function RoutePage({ params }) {
   const stopData = need(await supabase
     .from('route_pois')
     .select(
-      'order_index, notes, poi:pois(id, name, slug, tagline, description, nearest_city, nearest_highway, category, thumbnail_url, thumbnail_public_id, published, latitude, longitude, visit_duration)'
+      'order_index, notes, poi:pois(id, name, slug, tagline, description, nearest_city, nearest_highway, category, thumbnail_url, thumbnail_public_id, published, noindex, latitude, longitude, visit_duration)'
     )
     .eq('route_id', route.id)
     .order('order_index', { ascending: true }), 'route stops');
@@ -199,6 +200,9 @@ export default async function RoutePage({ params }) {
   const stops = (stopData || [])
     .filter((s) => s.poi && s.poi.published !== false)
     .map((s) => ({ ...s.poi, order_index: s.order_index, route_notes: s.notes }));
+
+  // Places in the write-up that are kept out of search results.
+  const hidden = await hiddenPlaces(placeSlugsIn(route.description));
 
   // Historical markers tied to this route — roadside plaques and monuments.
   // These are texture, not stops: no individual pages, just name, note, and
@@ -503,7 +507,7 @@ export default async function RoutePage({ params }) {
         <section style={styles.intro}>
           {paragraphs.map((p, i) => (
             <p key={i} style={styles.introPara}>
-              {renderInline(p)}
+              {renderInline(p, hidden)}
             </p>
           ))}
         </section>
@@ -542,6 +546,7 @@ export default async function RoutePage({ params }) {
                 <div style={styles.stopContent}>
                   <Link
                     href={`/poi/${stop.slug || toSlug(stop.name)}`}
+                    rel={stop.noindex ? 'nofollow' : undefined}
                     style={styles.stopCard}
                   >
                     <div style={styles.stopHeader}>

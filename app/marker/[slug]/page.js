@@ -4,6 +4,7 @@ import MarkerMap from './MarkerMap';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { toPlainText } from '../../../lib/plainText';
+import { hiddenPlaces, placeSlugsIn } from '../../../lib/hiddenPlaces';
 import ListenButton from '../../../components/ListenButton';
 import InArticleAd from '../../../components/InArticleAd';
 import { parseInlineLinks } from '../../../lib/parseInlineLinks';
@@ -209,7 +210,7 @@ export default async function MarkerPage({ params }) {
     const [poiRes, markerRes] = await Promise.all([
       supabase
         .from('pois')
-        .select('name, slug, category, tagline, latitude, longitude')
+        .select('name, slug, category, tagline, latitude, longitude, noindex')
         .eq('published', true)
         .gte('latitude', marker.latitude - dLat)
         .lte('latitude', marker.latitude + dLat)
@@ -244,6 +245,9 @@ export default async function MarkerPage({ params }) {
     nearbyPois = withMiles(need(poiRes, 'nearby places')).slice(0, 4);
     nearbyMarkers = withMiles(need(markerRes, 'nearby markers')).filter((r) => r.miles <= 30).slice(0, 4);
   }
+
+  // Places linked in the text that are kept out of search results.
+  const hidden = await hiddenPlaces(placeSlugsIn(marker.article, marker.description));
 
   // Split the editorial description into paragraphs, mirroring the POI and
   // story renderers.
@@ -382,11 +386,12 @@ export default async function MarkerPage({ params }) {
             headingStyle={styles.articleHeading}
             textStyle={styles.bodyText}
             sourceStyle={styles.articleSources}
+            hidden={hidden}
           />
         ) : (
           descriptionBlocks.map((p, i) => (
             <p key={i} style={styles.bodyText}>
-              {parseInlineLinks(p)}
+              {parseInlineLinks(p, hidden)}
             </p>
           ))
         )}
@@ -437,7 +442,7 @@ export default async function MarkerPage({ params }) {
           <ul style={styles.nearbyList}>
             {nearbyPois.map((p) => (
               <li key={p.slug} style={styles.nearbyItem}>
-                <Link href={`/poi/${p.slug}`} style={styles.nearbyLink}>
+                <Link href={`/poi/${p.slug}`} rel={p.noindex ? 'nofollow' : undefined} style={styles.nearbyLink}>
                   {p.name}
                 </Link>
                 <span style={styles.nearbyMiles}> — {fmtMiles(p.miles)}</span>
