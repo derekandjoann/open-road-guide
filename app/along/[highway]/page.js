@@ -5,6 +5,7 @@ import { db as supabase, need } from '../../../lib/db';
 import { shortName, plural, getHighwayGuide } from '../../../lib/along';
 import { nationalListed } from '../../../lib/listingIndex';
 import { pageTitle } from '../../../lib/pageTitle';
+import { hiddenPlaces, placeSlugsIn } from '../../../lib/hiddenPlaces';
 import ProseBlocks from '../../../components/ProseBlocks';
 
 // One highway, state by state, e.g. /along/i-70.
@@ -59,6 +60,7 @@ export default async function HighwayPage({ params }) {
   if (!segs) notFound();
   const name = shortName(highway);
   const guide = await getGuide(highway, '');
+  const hidden = await hiddenPlaces(placeSlugsIn(guide?.body));
   const full = segs[0].highway_name;
   const dir = segs[0].direction;
   const url = `${BASE}/along/${highway}`;
@@ -106,7 +108,7 @@ export default async function HighwayPage({ params }) {
       </header>
       {guide && (
         <section style={styles.guide}>
-          <ProseBlocks text={guide.body} headingStyle={styles.guideH} textStyle={styles.guideP} sourceStyle={styles.guideS} />
+          <ProseBlocks text={guide.body} headingStyle={styles.guideH} textStyle={styles.guideP} sourceStyle={styles.guideS} hidden={hidden} />
         </section>
       )}
 

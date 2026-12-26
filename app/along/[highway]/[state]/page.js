@@ -5,6 +5,7 @@ import { db as supabase, need } from '../../../../lib/db';
 import MapView from '../../../../components/MapView';
 import { thumbImage } from '../../../../lib/images';
 import { snippet } from '../../../../lib/plainText';
+import { hiddenPlaces, placeSlugsIn, placeRel } from '../../../../lib/hiddenPlaces';
 import { getCategoryColor } from '../../../../lib/categoryColors';
 import { shortName, plural, planLinkFor, getHighwayGuide } from '../../../../lib/along';
 import { highwayListed } from '../../../../lib/listingIndex';
@@ -107,6 +108,12 @@ export default async function AlongSegmentPage({ params }) {
     ...d.markers.map((m) => ({ ...m, kind: 'marker' })),
   ].sort((a, b) => a.at_mi - b.at_mi || (a.kind === 'place' ? -1 : 1));
 
+  // Which places, in the stop list and the guide text, are kept out of search.
+  const hidden = await hiddenPlaces([
+    ...d.places.map((p) => p.slug),
+    ...placeSlugsIn(guide?.body),
+  ]);
+
   const mapPois = d.places.map((p) => ({
     id: p.slug,
     name: p.name,
@@ -191,7 +198,7 @@ export default async function AlongSegmentPage({ params }) {
 
       {guide && (
         <section style={styles.guide}>
-          <ProseBlocks text={guide.body} headingStyle={styles.guideH} textStyle={styles.guideP} sourceStyle={styles.guideS} />
+          <ProseBlocks text={guide.body} headingStyle={styles.guideH} textStyle={styles.guideP} sourceStyle={styles.guideS} hidden={hidden} />
         </section>
       )}
 
@@ -215,7 +222,7 @@ export default async function AlongSegmentPage({ params }) {
             const off = s.off_mi < 0.3 ? 'by the road' : `${s.off_mi} mi off the road`;
             return (
               <li key={`${s.kind}-${s.slug}`} style={{ listStyle: 'none' }}>
-                <Link href={href} prefetch={false} style={{ ...styles.card, borderLeft: `4px solid ${color}` }}>
+                <Link href={href} rel={placeRel(href, hidden)} prefetch={false} style={{ ...styles.card, borderLeft: `4px solid ${color}` }}>
                   <div style={styles.mile}>
                     <div style={styles.mileNum}>{s.at_mi}</div>
                     <div style={styles.mileLbl}>mile</div>
