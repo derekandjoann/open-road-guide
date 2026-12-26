@@ -261,7 +261,7 @@ export default async function TrailPage({ params }) {
         <section style={styles.mapSection}>
           <h2 style={styles.sectionHeading}>The whole trail, one map</h2>
           <p style={styles.sectionSub}>
-            Every stop, scattered across the West as the mines were. Tap any dot for the story.
+            Every stop on one map. Tap any dot to open it.
           </p>
           <MapView pois={mapPois} height="520px" />
         </section>
@@ -271,7 +271,7 @@ export default async function TrailPage({ params }) {
       <section style={styles.stopsSection}>
         <h2 style={styles.sectionHeading}>The stops</h2>
         <p style={styles.sectionSub}>
-          In order along the arc — not one road, but one story told thirteen ways.
+          These aren&apos;t all on one road. They&apos;re listed in the order that makes the most sense to drive.
         </p>
         {stops.map((s) => (
           <article key={s.id} style={styles.stopCard}>

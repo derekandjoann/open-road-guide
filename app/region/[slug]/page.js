@@ -130,7 +130,7 @@ export async function generateMetadata({ params }) {
   const description =
     region.meta_description ||
     region.short_description ||
-    `Explore ${region.name} — a complete regional guide with the places worth stopping for.`;
+    `${region.name}: what to see, where to start and the places to stop.`;
   const url = `https://openroadguide.com/region/${slug}`;
 
   return {
@@ -248,7 +248,7 @@ export default async function RegionPage({ params }) {
   const ldDescription =
     region.meta_description ||
     region.short_description ||
-    `Explore ${region.name} — a complete regional guide with the places worth stopping for.`;
+    `${region.name}: what to see, where to start and the places to stop.`;
 
   const collectionLd = {
     '@context': 'https://schema.org',

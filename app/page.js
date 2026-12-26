@@ -22,14 +22,14 @@ const COLORS = {
 };
 
 export const metadata = {
-  title: { absolute: 'Open Road Guide — Road Trip Guides, State by State' },
+  title: { absolute: 'Open Road Guide: Road Trip Guides, State by State' },
   description:
-    'Field-tested road trip guides, state by state: the parks, ghost towns, scenic drives, historical markers and roadside stories most maps leave out.',
+    'Plan a road trip in any of the 50 states: parks, ghost towns, scenic drives, historical markers and the stories behind them, with hours, prices and closures.',
   alternates: { canonical: 'https://openroadguide.com' },
   openGraph: {
-    title: 'Open Road Guide — Road Trip Guides, State by State',
+    title: 'Open Road Guide: Road Trip Guides, State by State',
     description:
-      'Pick a state and start exploring — the parks, ghost towns, scenic drives, and roadside stories most maps leave out.',
+      'Pick a state and find its parks, ghost towns, scenic drives and the roadside stories most maps leave out.',
     type: 'website',
     url: 'https://openroadguide.com',
   },
@@ -111,9 +111,9 @@ export default async function HomePage() {
           </h1>
 
           <p style={hero.sub}>
-            Field-tested guides to the parks, the ghost towns, the scenic drives, the
-            historical markers and the roadside stories most maps leave out. Pick a
-            state below and start exploring.
+            Find out what to see, what it costs, what&apos;s closed and what happened
+            there, in all 50 states. Pick a state below, or open the map and look
+            along the road you&apos;re already taking.
           </p>
 
           <div style={hero.ctaRow}>
@@ -132,7 +132,7 @@ export default async function HomePage() {
         <div style={chooser.head}>
           <h2 style={chooser.heading}>Where are you headed?</h2>
           <p style={chooser.sub}>
-            Each state is its own guide — its regions, its drives, its stories, mapped end to end.
+            Each state has its own guide, with regions, drives and stories.
           </p>
         </div>
 
@@ -159,7 +159,7 @@ export default async function HomePage() {
         <section style={mapBlock.section}>
           <div style={mapBlock.head}>
             <h2 style={mapBlock.heading}>Or just browse the whole map</h2>
-            <p style={mapBlock.sub}>Every stop we&apos;ve mapped so far. Tap any dot to see what makes it worth pulling over.</p>
+            <p style={mapBlock.sub}>Every stop in the guide so far. Tap any dot to open it.</p>
           </div>
           {categories.length > 0 && (
             <div style={mapBlock.legendWrap}>

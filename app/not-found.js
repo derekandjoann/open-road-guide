@@ -30,7 +30,7 @@ export default function NotFound() {
       <div style={styles.eyebrow}>404</div>
       <h1 style={styles.title}>This road doesn&apos;t go through.</h1>
       <p style={styles.body}>
-        The page you were after isn&apos;t here — moved, unpublished, or a slug
+        The page you were after isn&apos;t here. It may have moved, or it could be a slug
         that never existed. Everything we&apos;ve actually mapped is a tap away.
       </p>
       <nav style={styles.links}>

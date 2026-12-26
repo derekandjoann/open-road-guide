@@ -7,6 +7,8 @@ import { thumbImage } from '../../../../lib/images';
 import { snippet } from '../../../../lib/plainText';
 import { countyLabel } from '../../../../lib/county';
 import { TOWN_INDEX_MIN, isTownName } from '../../../../lib/town';
+import { getPageIntro, introStyles } from '../../../../lib/pageIntro';
+import ProseBlocks from '../../../../components/ProseBlocks';
 import { townListed } from '../../../../lib/listingIndex';
 import { shortName } from '../../../../lib/along';
 
@@ -51,8 +53,9 @@ export async function generateMetadata({ params }) {
   const d = await getTown(state, town);
   if (!d) return { title: { absolute: 'Town not found | Open Road Guide' } };
   const url = `${BASE}/town/${state}/${town}`;
-  const title = `${d.town}, ${d.state}: Places and Historical Markers | Open Road Guide`;
-  const description = lede(d);
+  const written = await getPageIntro('town', `${state}/${town}`);
+  const title = written?.title || `${d.town}, ${d.state}: Places and Historical Markers | Open Road Guide`;
+  const description = written?.meta_description || lede(d);
   const indexable = d.places.length + d.markers.length >= TOWN_INDEX_MIN && townListed(state, town);
   return {
     title: { absolute: title },
@@ -70,6 +73,7 @@ export default async function TownPage({ params }) {
   if (!d) notFound();
 
   const pageUrl = `${BASE}/town/${state}/${town}`;
+  const written = await getPageIntro('town', `${state}/${town}`);
   const county = d.county ? countyLabel(d.county, d.state) : null;
   const countyHref = d.county_slug ? `/county/${d.state_slug}/${d.county_slug}` : null;
   const nearHref = d.lat != null ? `/near?lat=${Number(d.lat).toFixed(4)}&lng=${Number(d.lng).toFixed(4)}&label=${encodeURIComponent(d.town)}` : null;
@@ -145,7 +149,7 @@ export default async function TownPage({ params }) {
       <header style={styles.hero}>
         <div style={styles.eyebrow}>Town guide · {d.state}</div>
         <h1 style={styles.title}>{d.town}</h1>
-        <p style={styles.tagline}>{lede(d)}</p>
+        {!written?.body && <p style={styles.tagline}>{lede(d)}</p>}
         {d.highways.length > 0 && (
           <div style={styles.hwys}>
             <span style={{ fontWeight: 600 }}>On the road:</span>
@@ -157,6 +161,12 @@ export default async function TownPage({ params }) {
           </div>
         )}
       </header>
+
+      {written?.body && (
+        <section style={introStyles.wrap}>
+          <ProseBlocks text={written.body} headingStyle={introStyles.h} textStyle={introStyles.p} />
+        </section>
+      )}
 
       {(mapPois.length > 0 || mapMarkers.length > 0) && (
         <section style={{ marginBottom: '2.5rem' }}>

@@ -24,7 +24,7 @@ function routeInState(route, stateName) {
 
 const TITLE = 'Routes | Open Road Guide';
 const DESC =
-  'Long-form road trip guides across the country — every stop, every story, every mile that makes the drive worth taking.';
+  'Scenic drives across the country, each with its stops in order, miles, driving time and best season.';
 const URL = 'https://openroadguide.com/routes';
 
 export const metadata = {

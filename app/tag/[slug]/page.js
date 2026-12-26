@@ -126,7 +126,7 @@ export default async function TagPage({ params }) {
   const pairs = need(await supabase
     .from('poi_tags')
     .select(
-      'poi:pois(id, name, slug, tagline, description, nearest_highway, nearest_city, category, thumbnail_url, thumbnail_public_id, published)'
+      'poi:pois(id, name, slug, tagline, description, nearest_highway, nearest_city, category, thumbnail_url, thumbnail_public_id, published, noindex)'
     )
     .eq('tag_id', tag.id), 'tag pairs');
 
@@ -192,7 +192,7 @@ export default async function TagPage({ params }) {
   const collectionLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: `${tag.name} — Open Road Guide`,
+    name: `${tag.name} | Open Road Guide`,
     url: pageUrl,
   };
   if (tag.description) collectionLd.description = toPlainText(tag.description);
@@ -241,7 +241,9 @@ export default async function TagPage({ params }) {
       </header>
 
       <section style={styles.intro}>
-        <p style={styles.introText}>{parseInlineLinks(intro)}</p>
+        {intro.split(/\n\n+/).map((para, i) => (
+          <p key={i} style={styles.introText}>{parseInlineLinks(para)}</p>
+        ))}
       </section>
 
       {poiCount === 0 ? (
@@ -264,6 +266,7 @@ export default async function TagPage({ params }) {
                   <Link
                     key={poi.id}
                     href={`/poi/${poi.slug || toSlug(poi.name)}`}
+                    rel={poi.noindex ? 'nofollow' : undefined}
                     style={styles.poiCard}
                   >
                     <h3 style={styles.poiName}>{poi.name}</h3>

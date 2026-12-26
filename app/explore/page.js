@@ -14,7 +14,7 @@ const COLS = 'id, slug, name, tagline, category, state, latitude, longitude, thu
 
 const TITLE = 'Explore the Map | Open Road Guide';
 const DESC =
-  'Every roadside stop on one interactive map — filter by state and category, search by name, and find what is worth pulling over for.';
+  'Every stop on one map. Filter by state and category, or search by name.';
 const URL = 'https://openroadguide.com/explore';
 
 export const metadata = {

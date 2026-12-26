@@ -11,7 +11,7 @@ export const revalidate = 21600;
 
 const TITLE = 'Stories | Open Road Guide';
 const DESC =
-  'Long-reads about the places, people, and history behind the roads worth driving.';
+  'What happened at the places you drive past, with the sources for each story.';
 const URL = 'https://openroadguide.com/stories';
 
 export const metadata = {
@@ -25,8 +25,10 @@ export default async function StoriesPage() {
   const [{ data: storyData }, { data: stateData }] = await Promise.all([
     supabase
       .from('stories')
-      .select('id, slug, title, subtitle, story_type, excerpt, reading_time_minutes, published_at, created_at, featured, hero_image_alt, hero_image_url, hero_image_public_id, author_name, state, story_pois(pois(longitude, latitude))')
+      .select('id, slug, title, subtitle, story_type, excerpt, reading_time_minutes, published_at, created_at, featured, hero_image_alt, hero_image_url, hero_image_public_id, author_name, state, noindex, story_pois(pois(longitude, latitude))')
       .eq('published', true)
+      // Stories kept out of search are listed last.
+      .order('noindex', { ascending: true })
       .order('published_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false }),
     supabase.from('states').select('slug, name').eq('published', true).order('sort_order', { ascending: true }),

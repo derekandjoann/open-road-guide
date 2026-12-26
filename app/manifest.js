@@ -5,7 +5,7 @@ export default function manifest() {
   return {
     name: 'Open Road Guide',
     short_name: 'Open Road',
-    description: 'Road trip guides, state by state: maps, scenic drives, and the roadside history worth pulling over for.',
+    description: 'Road trip guides, state by state: maps, scenic drives, and the history beside the road.',
     start_url: '/',
     scope: '/',
     display: 'standalone',

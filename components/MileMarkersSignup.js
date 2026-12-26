@@ -91,8 +91,8 @@ export default function MileMarkersSignup({ variant = 'story' }) {
       <div style={s.eyebrow}>Mile Markers</div>
       <h2 style={s.title}>One letter a month. Worth the stamp.</h2>
       <p style={s.blurb}>
-        One story, one drive, and one marker worth a detour — from the road, not
-        a content calendar. No noise, unsubscribe anytime.
+        One story, one drive and one marker worth a detour, once a month. You can
+        unsubscribe any time.
       </p>
       <form action={ACTION} method="post" style={s.form}>
         <input type="hidden" value="1" name="embed" />

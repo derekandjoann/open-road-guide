@@ -1,7 +1,7 @@
 export const metadata = {
   title: 'About | Open Road Guide',
   description:
-    'Open Road Guide is an independent, research-first U.S. road-trip guide created by JoAnn — a curious traveler chronicling the history and stories behind the places along the way.',
+    'Open Road Guide is an independent, research-first U.S. road-trip guide created by JoAnn, who looks up the history and stories behind the places along the way.',
   openGraph: {
     title: 'About | Open Road Guide',
     description:
@@ -34,7 +34,7 @@ export default function AboutPage() {
           About Open Road Guide
         </h1>
         <p style={{ fontSize: '15px', color: '#888', marginBottom: '36px' }}>
-          The story behind the guide — and the standard behind every entry.
+          Who runs the guide, and how entries get written.
         </p>
 
         <p style={p}>
@@ -44,13 +44,13 @@ export default function AboutPage() {
           answer turns out to be more interesting than the view.
         </p>
         <p style={p}>
-          I&apos;m JoAnn. I am not an institution or a tourism board — I am a curious traveler with an
+          I&apos;m JoAnn. This isn&apos;t an institution or a tourism board. I am a curious traveler with an
           inquiring mind and a long-standing weakness for the history and geology hiding in plain
           sight along American roads. Open Road Guide is where I collect what I find.
         </p>
         <p style={p}>
-          The aim is simple: build the road-trip guide I always wanted and could never quite find —
-          one that tells you not just where to stop, but why the place is worth stopping for. Stories
+          The aim is simple: build the road-trip guide I always wanted and could never quite find,
+          one that tells you why a place is worth stopping for as well as where it is. Stories
           and places are researched before they go up, and I am adding the sources to the bottom of
           each page so you can check them for yourself. I would rather leave something out than make
           it up.

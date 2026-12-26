@@ -87,7 +87,7 @@ export default function USStatusMap({ states = [] }) {
         <svg viewBox={VIEWBOX} style={wrap.svg} preserveAspectRatio="xMidYMid meet" role="group" aria-label="Map of the United States showing which state guides are live">
           {US_STATES.map((s) => {
             const st = styleFor(s.name);
-            const label = st.live || byName[s.name] ? `${s.name} — ${st.sub || 'live'}` : `${s.name} — not yet mapped`;
+            const label = st.live || byName[s.name] ? `${s.name}, ${st.sub || 'guide'}` : `${s.name}, not yet mapped`;
             const common = {
               d: s.d,
               fill: st.fill,
@@ -105,13 +105,13 @@ export default function USStatusMap({ states = [] }) {
                   {...common}
                   tabIndex={0}
                   role="link"
-                  aria-label={`${s.name}, live guide — open`}
+                  aria-label={`${s.name}, open the guide`}
                   onClick={() => go(st.slug)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(st.slug); } }}
                   onFocus={(e) => { const r = e.currentTarget.ownerSVGElement.getBoundingClientRect(); setHover({ label: s.name, sub: st.sub, x: r.width / 2, y: 24 }); }}
                   onBlur={() => setHover(null)}
                 >
-                  <title>{`${s.name} — live guide`}</title>
+                  <title>{`${s.name} guide`}</title>
                 </path>
               );
             }

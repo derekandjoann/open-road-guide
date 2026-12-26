@@ -5,8 +5,8 @@ import Nav from '../components/nav';
 import Footer from '../components/footer';
 
 export const metadata = {
-  title: 'Open Road Guide — Road Trip Guides, State by State',
-  description: 'Your road trip companion, state by state: interactive maps, scenic drives, regional guides, and the roadside history worth pulling over for.',
+  title: 'Open Road Guide: Road Trip Guides, State by State',
+  description: 'Road trip guides, state by state: maps, scenic drives, regional guides, and the history beside the road.',
   applicationName: 'Open Road Guide',
   // Home-screen app on iPhone and iPad: full-screen, with this title under the icon.
   appleWebApp: { capable: true, title: 'Open Road', statusBarStyle: 'default' },
@@ -35,7 +35,7 @@ const siteJsonLd = JSON.stringify([
     name: 'Open Road Guide',
     url: 'https://openroadguide.com',
     description:
-      'Road trip guides, state by state: interactive maps, scenic drives, regional guides, and the roadside history worth pulling over for.',
+      'Road trip guides, state by state: maps, scenic drives, regional guides, and the history beside the road.',
   },
 ]).replace(/</g, '\\u003c');
 

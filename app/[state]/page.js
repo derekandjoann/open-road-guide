@@ -6,6 +6,8 @@ import { notFound } from 'next/navigation';
 import { heroImage, hasHeroImage } from '../../lib/images';
 import { shortName, highwayOrder } from '../../lib/along';
 import { TOWN_INDEX_MIN, isTownName } from '../../lib/town';
+import { getPageIntro, introStyles } from '../../lib/pageIntro';
+import ProseBlocks from '../../components/ProseBlocks';
 
 // Rebuilt in the background at most once a day, so new content appears
 // here without a manual deploy.
@@ -70,7 +72,7 @@ export async function generateMetadata({ params }) {
   const title = `${state.name} Road Trip Guide | Open Road Guide`;
   const description =
     state.tagline ||
-    `Explore ${state.name} — the regions, scenic drives, stories, and roadside stops worth pulling over for.`;
+    `${state.name} road trips: where to go, the drives, the regions and what to see.`;
   const url = `https://openroadguide.com/${stateSlug}`;
 
   return {
@@ -106,6 +108,7 @@ export default async function StateHubPage({ params }) {
   }
 
   const name = state.name;
+  const intro = await getPageIntro('state', stateSlug);
 
   // Everything is scoped to this state's canonical name. Routes also include
   // any drive that crosses into this state (state = name OR name in crossings).
@@ -134,11 +137,13 @@ export default async function StateHubPage({ params }) {
     supabase
       .from('stories')
       .select(
-        'id, slug, title, subtitle, story_type, author_name, published_at, reading_time_minutes, hero_image_public_id, hero_image_url, hero_image_alt',
+        'id, slug, title, subtitle, story_type, author_name, published_at, reading_time_minutes, hero_image_public_id, hero_image_url, hero_image_alt, noindex',
         { count: 'exact' }
       )
       .eq('published', true)
       .eq('state', name)
+      // Stories kept out of search come last.
+      .order('noindex', { ascending: true })
       .order('published_at', { ascending: false, nullsFirst: false })
       .order('id', { ascending: true })
       .range(0, 5),
@@ -230,7 +235,7 @@ export default async function StateHubPage({ params }) {
     name,
     description:
       state.tagline ||
-      `Explore ${name} — the regions, scenic drives, stories, and roadside stops worth pulling over for.`,
+      `${name} road trips: where to go, the drives, the regions and what to see.`,
     url: hubUrl,
     containedInPlace: { '@type': 'Country', name: 'United States' },
   };
@@ -290,11 +295,17 @@ export default async function StateHubPage({ params }) {
         )}
       </header>
 
+      {intro?.body && (
+        <section style={introStyles.wrap}>
+          <ProseBlocks text={intro.body} headingStyle={introStyles.h} textStyle={introStyles.p} />
+        </section>
+      )}
+
       {/* The whole state, one map */}
       {pois.length > 0 && (
         <section style={styles.mapSection}>
           <h2 style={styles.sectionHeading}>All of {name}, One Map</h2>
-          <p style={styles.sectionSub}>Tap any dot to discover what makes a place worth the stop.</p>
+          <p style={styles.sectionSub}>Tap any dot to open that place.</p>
           {categories.length > 0 && (
             <div style={styles.legendWrap}>
               <MapLegend categories={categories} />
@@ -309,9 +320,6 @@ export default async function StateHubPage({ params }) {
       {itineraries.length > 0 && (
         <section style={styles.section}>
           <h2 style={styles.sectionHeading}>Plan a Trip</h2>
-          <p style={styles.sectionSub}>
-            Day-by-day plans — real drive times, honest overnights, and the permit fine print sorted before you leave.
-          </p>
           <div style={styles.cardsGrid}>
             {itineraries.map((it) => (
               <ItineraryCard key={it.id} itinerary={it} />
@@ -324,9 +332,6 @@ export default async function StateHubPage({ params }) {
       {routes.length > 0 && (
         <section style={styles.section}>
           <h2 style={styles.sectionHeading}>Scenic Drives</h2>
-          <p style={styles.sectionSub}>
-            The roads themselves — traced end to end, with the stops worth making along the way.
-          </p>
           <div style={styles.cardsGrid}>
             {routes.map((rt) => (
               <RouteCard key={rt.id} route={rt} />
@@ -340,9 +345,6 @@ export default async function StateHubPage({ params }) {
       {trails.length > 0 && (
         <section style={styles.section}>
           <h2 style={styles.sectionHeading}>Trails Across the West</h2>
-          <p style={styles.sectionSub}>
-            Themed journeys that thread {name} into the wider West — one story, told state to state.
-          </p>
           <div style={styles.cardsGrid}>
             {trails.map((tr) => (
               <TrailCard key={tr.id} trail={tr} />
@@ -355,9 +357,6 @@ export default async function StateHubPage({ params }) {
       {regions.length > 0 && (
         <section style={styles.section}>
           <h2 style={styles.sectionHeading}>Regions of {name}</h2>
-          <p style={styles.sectionSub}>
-            Each region gathers the parks, towns, drives, and roadside stops that define one corner of the state.
-          </p>
           <div style={styles.cardsGrid}>
             {regions.map((r) => (
               <RegionCard key={r.id} region={r} color={r._color} />
@@ -370,9 +369,6 @@ export default async function StateHubPage({ params }) {
       {storiesToShow.length > 0 && (
         <section style={styles.section}>
           <h2 style={styles.sectionHeading}>Stories from {name}</h2>
-          <p style={styles.sectionSub}>
-            The histories behind the places — the people, the disasters, the inventions, and the long memory of the land.
-          </p>
           <div style={styles.cardsGrid}>
             {storiesToShow.map((s) => (
               <StoryCard key={s.id} story={s} />
@@ -392,15 +388,12 @@ export default async function StateHubPage({ params }) {
       {markerCount > 0 && (
         <section style={styles.section}>
           <h2 style={styles.sectionHeading}>Historical Markers</h2>
-          <p style={styles.sectionSub}>
-            Roadside history, plaque by plaque — every marker in {name}, grouped by county and searchable.
-          </p>
           <Link href={`/markers?state=${stateSlug}`} style={styles.markerCard}>
             <div style={styles.markerCardMain}>
               <div style={{ ...styles.cardEyebrow, color: COLORS.violet }}>Roadside History</div>
               <h3 style={styles.cardTitle}>Markers of {name}</h3>
               <p style={styles.markerCardText}>
-                Browse every historical marker across {name} — organized by county, each with its full plaque text.
+                Every historical marker in {name}, by county.
               </p>
             </div>
             <div style={styles.markerCardSide}>
@@ -482,7 +475,7 @@ function StoryCard({ story }) {
       })
     : null;
   return (
-    <Link href={`/story/${story.slug}`} style={{ ...styles.card, borderTop: `4px solid ${COLORS.coral}`, padding: 0, overflow: 'hidden' }}>
+    <Link href={`/story/${story.slug}`} rel={story.noindex ? 'nofollow' : undefined} style={{ ...styles.card, borderTop: `4px solid ${COLORS.coral}`, padding: 0, overflow: 'hidden' }}>
       {hasHeroImage(story) && (
         <div style={styles.storyImageWrap}>
           <img src={heroImage(story, 600)} alt={story.hero_image_alt || story.title} loading="lazy" style={styles.storyImage} />

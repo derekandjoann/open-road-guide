@@ -94,9 +94,8 @@ export default function Footer() {
             Open Road Guide
           </Link>
           <p style={s.brandBlurb}>
-            An editorial road-trip guide, state by state — the drives, the
-            places, and the roadside history worth pulling over for. Researched
-            and written one state at a time.
+            Road trip guides for all 50 states: the drives, the places and the
+            history beside the road.
           </p>
         </div>
 

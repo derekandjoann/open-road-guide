@@ -4,7 +4,7 @@ export const metadata = {
     'How Open Road Guide handles visitor information. The short version: no accounts, no newsletter, no analytics, no ads, and no tracking cookies.',
   openGraph: {
     title: 'Privacy Policy | Open Road Guide',
-    description: 'How Open Road Guide handles visitor information — we collect as little as possible.',
+    description: 'How Open Road Guide handles visitor information. We collect as little as possible.',
     type: 'website',
   },
 };
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
         <p style={p}>
           To deliver the site to your screen, your browser connects to a few third-party services. In the
           ordinary course of loading any website, these services may automatically process standard
-          technical information — such as your IP address, browser type, and which pages you request. The
+          technical information, such as your IP address, browser type, and which pages you request. The
           site relies on:
         </p>
         <ul style={{ ...p, paddingLeft: '22px' }}>
@@ -87,8 +87,8 @@ export default function PrivacyPage() {
 
         <h2 style={h2}>Changes to this policy</h2>
         <p style={p}>
-          If the site ever adds something that changes how information is handled — analytics, a newsletter,
-          or similar — we will update this page and the date above before that change takes effect.
+          If the site ever adds something that changes how information is handled (analytics, a newsletter,
+          or similar), we will update this page and the date above before that change takes effect.
         </p>
 
         <h2 style={h2}>Contact</h2>

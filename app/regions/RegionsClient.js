@@ -97,8 +97,7 @@ export default function RegionsIndexPage({ initialRegions = [], initialStateOpti
         <div style={styles.eyebrow}>Open Road Guide</div>
         <h1 style={styles.title}>Regions</h1>
         <p style={styles.tagline}>
-          Every state, organized by place — each region gathers the parks,
-          towns, drives, and roadside stops that define one corner of the map.
+          Every state, split into areas you could cover in a few days.
         </p>
       </header>
 
@@ -126,7 +125,7 @@ export default function RegionsIndexPage({ initialRegions = [], initialStateOpti
         <section style={styles.mapSection}>
           <CategoryMap mode="regions" regions={regionMapData} />
           <p style={styles.mapCaption}>
-            Each colored area marks where a region sits — tap one to explore it.
+            Each colored area is a region. Tap one to open it.
           </p>
         </section>
       )}

@@ -99,8 +99,8 @@ export default function RoutesIndexPage({ initialRoutes = [], initialStateOption
         <div style={styles.eyebrow}>Open Road Guide</div>
         <h1 style={styles.title}>Routes</h1>
         <p style={styles.tagline}>
-          Long-form road trip guides across the country — every stop,
-          every story, every mile that makes the drive worth taking.
+          Drives you can follow stop by stop, with the miles, the hours and the best
+          season for each.
         </p>
       </header>
 
@@ -128,7 +128,7 @@ export default function RoutesIndexPage({ initialRoutes = [], initialStateOption
         <section style={styles.mapSection}>
           <CategoryMap mode="routes" routes={routeMapData} />
           <p style={styles.mapCaption}>
-            Every byway on the map is a link — tap a line to open its guide.
+            Every line on the map is a drive. Tap one to open its guide.
           </p>
         </section>
       )}

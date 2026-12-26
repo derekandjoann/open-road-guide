@@ -155,7 +155,7 @@ export async function generateMetadata({ params }) {
   }
 
   const title = pageTitle(
-    marker.seo_title || `${marker.name} — ${marker.state} Historical Marker`
+    marker.seo_title || `${marker.name}, ${marker.state} Historical Marker`
   );
   const description = marker.seo_description || metaDescription(toPlainText(marker.description));
   const url = `${BASE}/marker/${slug}`;
@@ -445,7 +445,7 @@ export default async function MarkerPage({ params }) {
                 <Link href={`/poi/${p.slug}`} rel={p.noindex ? 'nofollow' : undefined} style={styles.nearbyLink}>
                   {p.name}
                 </Link>
-                <span style={styles.nearbyMiles}> — {fmtMiles(p.miles)}</span>
+                <span style={styles.nearbyMiles}>, {fmtMiles(p.miles)}</span>
                 {p.tagline && <div style={styles.nearbyTagline}>{p.tagline}</div>}
               </li>
             ))}
@@ -463,7 +463,7 @@ export default async function MarkerPage({ params }) {
                 <Link href={`/marker/${m.slug}`} style={styles.nearbyLink}>
                   {m.name}
                 </Link>
-                <span style={styles.nearbyMiles}> — {fmtMiles(m.miles)}</span>
+                <span style={styles.nearbyMiles}>, {fmtMiles(m.miles)}</span>
               </li>
             ))}
           </ul>

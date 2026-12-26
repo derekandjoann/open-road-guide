@@ -164,7 +164,7 @@ export async function generateMetadata({ params }) {
   const description =
     route.meta_description ||
     route.short_description ||
-    `Explore ${route.name} — a complete road trip guide with stops, stories, and timing tips.`;
+    `${route.name}: the stops in order, with miles, driving time and best season.`;
   const url = `https://openroadguide.com/route/${slug}`;
 
   return {
@@ -347,7 +347,7 @@ export default async function RoutePage({ params }) {
     route.meta_description ||
     route.short_description ||
     toPlainText(route.description || '').slice(0, 500) ||
-    `Explore ${route.name} — a complete road trip guide.`;
+    `${route.name}: the stops in order, with miles, driving time and best season.`;
 
   const tripLd = {
     '@context': 'https://schema.org',
@@ -525,7 +525,7 @@ export default async function RoutePage({ params }) {
             <>
               {' '}
               {detourCount === 1 ? 'One of them sits' : `${detourCount} of them sit`}{' '}
-              off the road itself — the distance is noted on each.
+              off the road itself. The distance is noted on each.
             </>
           )}
         </p>

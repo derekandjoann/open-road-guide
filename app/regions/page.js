@@ -19,7 +19,7 @@ const REGION_COLORS = [
 
 const TITLE = 'Regions | Open Road Guide';
 const DESC =
-  'Explore every state by region — each one gathers the parks, towns, scenic drives, and roadside stops that define a single corner of the map.';
+  'Every state split into regions you can cover in a few days, with the parks, towns and drives in each.';
 const URL = 'https://openroadguide.com/regions';
 
 export const metadata = {

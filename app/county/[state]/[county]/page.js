@@ -8,6 +8,8 @@ import { snippet } from '../../../../lib/plainText';
 import { countyLabel, COUNTY_INDEX_MIN } from '../../../../lib/county';
 import { townSlug, TOWN_PAGE_MIN } from '../../../../lib/town';
 import { countyListed } from '../../../../lib/listingIndex';
+import { getPageIntro, introStyles } from '../../../../lib/pageIntro';
+import ProseBlocks from '../../../../components/ProseBlocks';
 
 // County pages: /county/<state>/<county>, e.g. /county/texas/travis.
 // Every place and historical marker in one county, with a map. Built on a
@@ -59,12 +61,13 @@ export async function generateMetadata({ params }) {
   const { told, label, places } = summarize(d);
   const total = (d.markers || []).length;
   const url = `${BASE}/county/${state}/${county}`;
-  const title = `${label}, ${d.state}: Places and Historical Markers | Open Road Guide`;
+  const written = await getPageIntro('county', `${state}/${county}`);
+  const title = written?.title || `${label}, ${d.state}: Places and Historical Markers | Open Road Guide`;
   const bits = [
     places.length ? plural(places.length, 'place', 'places') : null,
     total ? plural(total, 'historical marker', 'historical markers') : null,
   ].filter(Boolean);
-  const description = `${bits.join(' and ')} in ${label}, ${d.state}, on one map, with the story behind each stop.`;
+  const description = written?.meta_description || `${bits.join(' and ')} in ${label}, ${d.state}, on one map, with the story behind each stop.`;
   const indexable = places.length + told.length >= COUNTY_INDEX_MIN && countyListed(state, county);
   return {
     title: { absolute: title },
@@ -82,6 +85,7 @@ export default async function CountyPage({ params }) {
 
   const { told, untold, label, places } = summarize(d);
   const pageUrl = `${BASE}/county/${state}/${county}`;
+  const written = await getPageIntro('county', `${state}/${county}`);
 
   // Towns, by how many stops each has.
   const townCounts = new Map();
@@ -167,7 +171,7 @@ export default async function CountyPage({ params }) {
       <header style={styles.hero}>
         <div style={styles.eyebrow}>County guide · {d.state}</div>
         <h1 style={styles.title}>{label}</h1>
-        {intro.length > 0 && (
+        {!written?.body && intro.length > 0 && (
           <p style={styles.tagline}>
             {intro.join(' and ')} in {label}, {d.state}.
           </p>
@@ -185,6 +189,12 @@ export default async function CountyPage({ params }) {
           </div>
         )}
       </header>
+
+      {written?.body && (
+        <section style={introStyles.wrap}>
+          <ProseBlocks text={written.body} headingStyle={introStyles.h} textStyle={introStyles.p} />
+        </section>
+      )}
 
       {(mapPois.length > 0 || mapMarkers.length > 0) && (
         <section style={{ marginBottom: '2.5rem' }}>

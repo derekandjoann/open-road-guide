@@ -100,8 +100,7 @@ export default function StoriesIndexPage({ initialStories = [], initialStateOpti
         <div style={styles.eyebrow}>Open Road Guide</div>
         <h1 style={styles.title}>Stories</h1>
         <p style={styles.tagline}>
-          Long-reads about the places, people, and history that make the
-          roads worth driving.
+          What happened at the places you drive past. Each story lists its sources.
         </p>
       </header>
 
@@ -129,7 +128,7 @@ export default function StoriesIndexPage({ initialStories = [], initialStateOpti
         <section style={styles.mapSection}>
           <CategoryMap mode="stories" stories={storyMapData} />
           <p style={styles.mapCaption}>
-            Each pin marks where a story takes place — tap one to read it.
+            Each pin marks where a story takes place. Tap one to read it.
           </p>
         </section>
       )}
@@ -233,6 +232,7 @@ function StoryCard({ story, variant }) {
   return (
     <Link
       href={`/story/${story.slug}`}
+      rel={story.noindex ? 'nofollow' : undefined}
       style={isFeatured ? styles.cardFeatured : styles.card}
     >
       {hasHeroImage(story) && (
