@@ -49,8 +49,8 @@ const published = (q) => q.eq('published', true);
 // list pages we want search engines to index.
 const publishedIndexable = (q) => q.eq('published', true).eq('noindex', false);
 
-// Only described markers have pages — the quality bar is the point. Markers
-// carry no updated_at column, so their entries give no date.
+// Only described markers have pages — the quality bar is the point. Their date
+// is article_updated_at, set when a marker's own page text last changed.
 // has_page (a generated column) replaces the description <> '' test, which
 // read every long description and was one of the slow scans.
 const describedMarkers = (q) =>
@@ -95,7 +95,7 @@ export default async function sitemap() {
     fetchAll('routes', 'slug, updated_at', published),
     fetchAll('regions', 'slug, updated_at', published),
     fetchAll('states', 'slug, updated_at', published),
-    fetchAll('markers', 'slug', describedMarkers),
+    fetchAll('markers', 'slug, updated_at:article_updated_at', describedMarkers),
     fetchAll('tags', 'slug, updated_at', describedTags),
     fetchAll('itineraries', 'slug, updated_at', published),
     fetchAll('trails', 'slug, updated_at', published),
