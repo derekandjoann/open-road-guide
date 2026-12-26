@@ -4,7 +4,7 @@ import MarkerMap from './MarkerMap';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { toPlainText } from '../../../lib/plainText';
-import { hiddenPlaces, placeSlugsIn } from '../../../lib/hiddenPlaces';
+import { hiddenMarkers, hiddenPlaces, placeSlugsIn } from '../../../lib/hiddenPlaces';
 import ListenButton from '../../../components/ListenButton';
 import InArticleAd from '../../../components/InArticleAd';
 import { parseInlineLinks } from '../../../lib/parseInlineLinks';
@@ -247,6 +247,7 @@ export default async function MarkerPage({ params }) {
   }
 
   // Places linked in the text that are kept out of search results.
+  const markersHidden = await hiddenMarkers(nearbyMarkers.map((m) => m.slug));
   const hidden = await hiddenPlaces(placeSlugsIn(marker.article, marker.description));
 
   // Split the editorial description into paragraphs, mirroring the POI and
@@ -460,7 +461,7 @@ export default async function MarkerPage({ params }) {
           <ul style={styles.nearbyList}>
             {nearbyMarkers.map((m) => (
               <li key={m.slug} style={styles.nearbyItem}>
-                <Link href={`/marker/${m.slug}`} style={styles.nearbyLink}>
+                <Link href={`/marker/${m.slug}`} rel={markersHidden.has(m.slug) ? 'nofollow' : undefined} style={styles.nearbyLink}>
                   {m.name}
                 </Link>
                 <span style={styles.nearbyMiles}>, {fmtMiles(m.miles)}</span>

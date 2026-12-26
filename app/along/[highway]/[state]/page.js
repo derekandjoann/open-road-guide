@@ -222,7 +222,7 @@ export default async function AlongSegmentPage({ params }) {
             const off = s.off_mi < 0.3 ? 'by the road' : `${s.off_mi} mi off the road`;
             return (
               <li key={`${s.kind}-${s.slug}`} style={{ listStyle: 'none' }}>
-                <Link href={href} rel={placeRel(href, hidden)} prefetch={false} style={{ ...styles.card, borderLeft: `4px solid ${color}` }}>
+                <Link href={href} rel={s.kind === 'marker' && s.noindex ? 'nofollow' : placeRel(href, hidden)} prefetch={false} style={{ ...styles.card, borderLeft: `4px solid ${color}` }}>
                   <div style={styles.mile}>
                     <div style={styles.mileNum}>{s.at_mi}</div>
                     <div style={styles.mileLbl}>mile</div>

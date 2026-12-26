@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { db as supabase, need } from '../../../lib/db';
 import { notFound } from 'next/navigation';
+import { hiddenLast } from '../../../lib/hiddenPlaces';
 import { driveTime } from '../../../lib/driveHours';
 import { heroImage, hasHeroImage, thumbImage, hasThumbImage } from '../../../lib/images';
 
@@ -182,7 +183,7 @@ export default async function RegionPage({ params }) {
   const storyData = need(await supabase
     .from('story_regions')
     .select(
-      'story:stories(id, slug, title, subtitle, story_type, hero_image_url, hero_image_public_id, hero_image_alt, reading_time_minutes, published, published_at, created_at)'
+      'story:stories(id, slug, title, subtitle, story_type, hero_image_url, hero_image_public_id, hero_image_alt, reading_time_minutes, published, noindex, published_at, created_at)'
     )
     .eq('region_id', region.id), 'region storyData');
 
@@ -448,17 +449,18 @@ export default async function RegionPage({ params }) {
           <section style={styles.subSection}>
             <h2 style={styles.subHeading}>Stories from {region.name}</h2>
             <div style={styles.subGrid}>
-              {regionStories.map((st) => (
+              {hiddenLast(regionStories).map((st) => (
                 <Link
                   key={st.id}
                   href={`/story/${st.slug}`}
+                  rel={st.noindex ? 'nofollow' : undefined}
                   style={{ ...styles.subCard, borderTop: '4px solid #FF6B6B' }}
                 >
                   {st.story_type && (
                     <div style={{ ...styles.subCardEyebrow, color: '#c43d2d' }}>{st.story_type}</div>
                   )}
                   <h3 style={styles.subCardTitle}>{st.title}</h3>
-                  {st.subtitle && <p style={styles.subCardText}>{st.subtitle}</p>}
+                  {st.subtitle && !st.noindex && <p style={styles.subCardText}>{st.subtitle}</p>}
                   {st.reading_time_minutes && (
                     <div style={styles.subCardMeta}>{st.reading_time_minutes} min read</div>
                   )}

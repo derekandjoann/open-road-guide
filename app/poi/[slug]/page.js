@@ -9,7 +9,7 @@ import InArticleAd from '../../../components/InArticleAd';
 import PoiMap from './PoiMap';
 import { heroImage, hasHeroImage, thumbImage, hasThumbImage } from '../../../lib/images';
 import { snippet } from '../../../lib/plainText';
-import { hiddenPlaces, placeSlugsIn, placeRel } from '../../../lib/hiddenPlaces';
+import { hiddenLast, hiddenMarkers, hiddenPlaces, placeSlugsIn, placeRel } from '../../../lib/hiddenPlaces';
 import { countyHref, countyLabel } from '../../../lib/county';
 import { sourceList } from '../../../lib/sources';
 
@@ -196,6 +196,7 @@ export default async function PoiDetailPage({ params }) {
           reading_time_minutes,
           author_name,
           published,
+          noindex,
           published_at,
           created_at
         )
@@ -345,6 +346,7 @@ export default async function PoiDetailPage({ params }) {
   }
 
   // Which linked places (cards and text) are kept out of search results.
+  const markersHidden = await hiddenMarkers((nearbyMarkersRes.data || []).map((m) => m.slug));
   const hidden = await hiddenPlaces([
     ...relatedPois.map((p) => p.slug),
     ...placeSlugsIn(poi.description, poi.fun_fact),
@@ -956,10 +958,11 @@ export default async function PoiDetailPage({ params }) {
               gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
               gap: '14px',
             }}>
-              {stories.map((story) => (
+              {hiddenLast(stories).map((story) => (
                 <a
                   key={story.id}
                   href={`/story/${story.slug}`}
+                  rel={story.noindex ? 'nofollow' : undefined}
                   style={{
                     background: '#fff',
                     borderRadius: '12px',
@@ -1189,6 +1192,7 @@ export default async function PoiDetailPage({ params }) {
                   <a
                     key={m.slug}
                     href={`/marker/${m.slug}`}
+                    rel={markersHidden.has(m.slug) ? 'nofollow' : undefined}
                     style={{
                       background: '#fff',
                       borderRadius: '12px',

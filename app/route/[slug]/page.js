@@ -5,7 +5,7 @@ import { db as supabase, need } from '../../../lib/db';
 import MapView from '../../../components/MapView';
 import { heroImage, hasHeroImage } from '../../../lib/images';
 import { snippet } from '../../../lib/plainText';
-import { hiddenPlaces, placeSlugsIn, placeRel } from '../../../lib/hiddenPlaces';
+import { hiddenLast, hiddenPlaces, placeSlugsIn, placeRel } from '../../../lib/hiddenPlaces';
 import { driveTime } from '../../../lib/driveHours';
 import { planHref } from '../../../lib/trip';
 import MakeTripMine from '../../../components/MakeTripMine';
@@ -215,7 +215,7 @@ export default async function RoutePage({ params }) {
   const [linkedRes, alongRes] = await Promise.all([
     supabase
       .from('route_markers')
-      .select('marker:markers(id, name, slug, city, erected_by, year_erected, description, latitude, longitude, parked)')
+      .select('marker:markers(id, name, slug, city, erected_by, year_erected, description, latitude, longitude, parked, noindex)')
       .eq('route_id', route.id),
     supabase.rpc('markers_along_route', { route_slug: route.slug, buffer_m: 800, max_results: 300 }),
   ]);
@@ -257,7 +257,8 @@ export default async function RoutePage({ params }) {
     .filter((m) => m && !m.parked)
     .map((m) => ({
       ...m,
-      teaser: m.description ? snippet(m.description, 200) : null,
+      // Markers kept out of search results show their name only.
+      teaser: m.description && !m.noindex ? snippet(m.description, 200) : null,
       hasPage: Boolean(m.slug && m.description && m.description.trim()),
       _at: lineIndex(m),
     }))
@@ -271,7 +272,7 @@ export default async function RoutePage({ params }) {
   const storyRows = need(await supabase
     .from('story_routes')
     .select(
-      'story:stories(id, slug, title, story_type, hero_image_url, hero_image_public_id, hero_image_alt, reading_time_minutes, author_name, published, published_at, created_at)'
+      'story:stories(id, slug, title, story_type, hero_image_url, hero_image_public_id, hero_image_alt, reading_time_minutes, author_name, published, noindex, published_at, created_at)'
     )
     .eq('route_id', route.id), 'route stories');
 
@@ -592,7 +593,7 @@ export default async function RoutePage({ params }) {
                 </div>
                 <h3 style={styles.markerName}>
                   {m.hasPage ? (
-                    <Link href={`/marker/${m.slug}`} prefetch={false} style={{ color: 'inherit', textDecoration: 'none' }}>
+                    <Link href={`/marker/${m.slug}`} rel={m.noindex ? 'nofollow' : undefined} prefetch={false} style={{ color: 'inherit', textDecoration: 'none' }}>
                       {m.name}
                     </Link>
                   ) : (
@@ -606,7 +607,7 @@ export default async function RoutePage({ params }) {
                   </div>
                 )}
                 {m.hasPage && (
-                  <Link href={`/marker/${m.slug}`} prefetch={false} style={{ display: 'inline-block', marginTop: '0.6rem', color: '#FF6B6B', fontWeight: 600, fontSize: '0.9rem', textDecoration: 'none' }}>
+                  <Link href={`/marker/${m.slug}`} rel={m.noindex ? 'nofollow' : undefined} prefetch={false} style={{ display: 'inline-block', marginTop: '0.6rem', color: '#FF6B6B', fontWeight: 600, fontSize: '0.9rem', textDecoration: 'none' }}>
                     Read the marker&rsquo;s story →
                   </Link>
                 )}
@@ -631,10 +632,11 @@ export default async function RoutePage({ params }) {
             Go deeper into the history and character of this drive.
           </p>
           <div style={styles.storiesGrid}>
-            {stories.map((story) => (
+            {hiddenLast(stories).map((story) => (
               <Link
                 key={story.id}
                 href={`/story/${story.slug}`}
+                rel={story.noindex ? 'nofollow' : undefined}
                 style={styles.storyCard}
               >
                 {hasHeroImage(story) ? (

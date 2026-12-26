@@ -199,7 +199,7 @@ export default async function TownPage({ params }) {
           <h2 style={styles.h2}>Historical markers</h2>
           <div style={styles.list}>
             {d.markers.map((m) => (
-              <Link key={m.slug} href={`/marker/${m.slug}`} prefetch={false} style={{ ...styles.card, borderLeft: `4px solid ${COLORS.violet}` }}>
+              <Link key={m.slug} href={`/marker/${m.slug}`} rel={m.noindex ? 'nofollow' : undefined} prefetch={false} style={{ ...styles.card, borderLeft: `4px solid ${COLORS.violet}` }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ ...styles.cardEyebrow, color: COLORS.violet }}>
                     {m.year_erected ? `Erected ${m.year_erected}` : 'Historical marker'}

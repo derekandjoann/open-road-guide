@@ -229,7 +229,7 @@ export default async function CountyPage({ params }) {
           <h2 style={styles.h2}>Historical markers</h2>
           <div style={styles.list}>
             {told.map((m) => (
-              <Link key={m.slug} href={`/marker/${m.slug}`} prefetch={false} style={{ ...styles.card, borderLeft: `4px solid ${COLORS.violet}` }}>
+              <Link key={m.slug} href={`/marker/${m.slug}`} rel={m.noindex ? 'nofollow' : undefined} prefetch={false} style={{ ...styles.card, borderLeft: `4px solid ${COLORS.violet}` }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ ...styles.cardEyebrow, color: COLORS.violet }}>
                     {[m.city, m.year_erected ? `Erected ${m.year_erected}` : null].filter(Boolean).join(' · ') || 'Historical marker'}
