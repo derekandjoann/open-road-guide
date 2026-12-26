@@ -8,6 +8,7 @@ import { snippet } from '../../../../lib/plainText';
 import { getCategoryColor } from '../../../../lib/categoryColors';
 import { shortName, plural, planLinkFor, getHighwayGuide } from '../../../../lib/along';
 import { highwayListed } from '../../../../lib/listingIndex';
+import { pageTitle } from '../../../../lib/pageTitle';
 import ProseBlocks from '../../../../components/ProseBlocks';
 
 // Along the Way: one highway in one state, e.g. /along/i-70/utah.
@@ -78,7 +79,7 @@ export async function generateMetadata({ params }) {
   const name = shortName(d.highway_slug);
   const url = `${BASE}/along/${highway}/${state}`;
   const guide = await getGuide(highway, state);
-  const title = `${guide?.seo_title || `${name} in ${d.state}: Stops Along the Way`} | Open Road Guide`;
+  const title = pageTitle(guide?.seo_title || `${name} in ${d.state}: Stops Along the Way`);
   const description = guide?.seo_description || metaDescription(d);
   return {
     title: { absolute: title },

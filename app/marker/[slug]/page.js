@@ -9,6 +9,7 @@ import InArticleAd from '../../../components/InArticleAd';
 import { parseInlineLinks } from '../../../lib/parseInlineLinks';
 import { countyHref, countyLabel } from '../../../lib/county';
 import { sourceLabel } from '../../../lib/sources';
+import { pageTitle } from '../../../lib/pageTitle';
 import ProseBlocks from '../../../components/ProseBlocks';
 
 // Render every marker page on demand (server-side) rather than statically at
@@ -152,9 +153,9 @@ export async function generateMetadata({ params }) {
     return { title: { absolute: 'Marker not found | Open Road Guide' } };
   }
 
-  const title = marker.seo_title
-    ? `${marker.seo_title} | Open Road Guide`
-    : `${marker.name} — ${marker.state} Historical Marker | Open Road Guide`;
+  const title = pageTitle(
+    marker.seo_title || `${marker.name} — ${marker.state} Historical Marker`
+  );
   const description = marker.seo_description || metaDescription(toPlainText(marker.description));
   const url = `${BASE}/marker/${slug}`;
 

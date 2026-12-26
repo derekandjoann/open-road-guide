@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { db as supabase, need } from '../../../lib/db';
 import { shortName, plural, getHighwayGuide } from '../../../lib/along';
 import { nationalListed } from '../../../lib/listingIndex';
+import { pageTitle } from '../../../lib/pageTitle';
 import ProseBlocks from '../../../components/ProseBlocks';
 
 // One highway, state by state, e.g. /along/i-70.
@@ -40,7 +41,7 @@ export async function generateMetadata({ params }) {
   const stops = segs.reduce((n, s) => n + s.places_n + s.markers_n, 0);
   const url = `${BASE}/along/${highway}`;
   const guide = await getGuide(highway, '');
-  const title = `${guide?.seo_title || `${name}: Stops Along the Way, State by State`} | Open Road Guide`;
+  const title = pageTitle(guide?.seo_title || `${name}: Stops Along the Way, State by State`);
   const description = guide?.seo_description || `${name} through ${plural(segs.length, 'state', 'states')} in this guide: about ${plural(Math.round(miles), 'mile', 'miles')} and ${plural(stops, 'place and marker', 'places and markers')} to stop at, in road order.`;
   return {
     title: { absolute: title },
