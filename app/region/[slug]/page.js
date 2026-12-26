@@ -168,7 +168,7 @@ export default async function RegionPage({ params }) {
   const poiData = need(await supabase
     .from('region_pois')
     .select(
-      'poi:pois(id, name, slug, tagline, nearest_city, nearest_highway, category, thumbnail_url, thumbnail_public_id, thumbnail_alt, published)'
+      'poi:pois(id, name, slug, tagline, nearest_city, nearest_highway, category, thumbnail_url, thumbnail_public_id, thumbnail_alt, published, noindex)'
     )
     .eq('region_id', region.id), 'region poiData');
 
@@ -379,6 +379,9 @@ export default async function RegionPage({ params }) {
                     <Link
                       key={place.id}
                       href={`/poi/${place.slug || toSlug(place.name)}`}
+                      // Places kept out of search results stay listed for
+                      // visitors; nofollow asks crawlers to skip them.
+                      rel={place.noindex ? 'nofollow' : undefined}
                       style={styles.placeCard}
                     >
                       {hasThumbImage(place) && (
