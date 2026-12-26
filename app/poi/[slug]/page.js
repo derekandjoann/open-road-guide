@@ -870,39 +870,23 @@ export default async function PoiDetailPage({ params }) {
             fontWeight: 800,
             color: '#1a1a2e',
             marginBottom: '16px',
-          }}>Visitor Info</h2>
-
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-            gap: '12px',
-          }}>
-            {poi.visit_duration && (
-              <InfoCard icon="⏱" label="Time Needed" value={poi.visit_duration} />
-            )}
-            {poi.admission && (
-              <InfoCard icon="🎟" label="Admission" value={poi.admission} />
-            )}
-            {poi.best_season && (
-              <InfoCard icon="📅" label="Best Season" value={poi.best_season} />
-            )}
-            {poi.address && (
-              <InfoCard icon="📍" label="Location" value={poi.address} />
-            )}
-            {poi.nearest_highway && (
-              <InfoCard icon="🛣️" label="Highway" value={poi.nearest_highway} />
-            )}
-          </div>
-        </section>
-
-        <section style={{ marginTop: '40px' }}>
-          <h2 style={{
-            fontFamily: "'Fraunces', serif",
-            fontSize: 'clamp(22px, 4.5vw, 24px)',
-            fontWeight: 800,
-            color: '#1a1a2e',
-            marginBottom: '16px',
           }}>On the Map</h2>
+          {/* Time, admission and season are in the chips at the top of the page. */}
+          {(poi.address || poi.nearest_highway) && (
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+              gap: '12px',
+              marginBottom: '16px',
+            }}>
+              {poi.address && (
+                <InfoCard icon="📍" label="Location" value={poi.address} />
+              )}
+              {poi.nearest_highway && (
+                <InfoCard icon="🛣️" label="Highway" value={poi.nearest_highway} />
+              )}
+            </div>
+          )}
           <div style={{
             borderRadius: '14px',
             overflow: 'hidden',
