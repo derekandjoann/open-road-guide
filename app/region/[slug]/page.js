@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { db as supabase, need } from '../../../lib/db';
 import { notFound } from 'next/navigation';
+import { driveTime } from '../../../lib/driveHours';
 import { heroImage, hasHeroImage, thumbImage, hasThumbImage } from '../../../lib/images';
 
 // Rebuilt in the background at most once a day, so new content appears
@@ -430,7 +431,7 @@ export default async function RegionPage({ params }) {
                     <div style={styles.subCardMeta}>
                       {[
                         rt.total_miles && `${rt.total_miles} mi`,
-                        rt.estimated_drive_hours && `${rt.estimated_drive_hours} hrs`,
+                        rt.estimated_drive_hours && driveTime(rt.estimated_drive_hours),
                       ]
                         .filter(Boolean)
                         .join(' · ')}

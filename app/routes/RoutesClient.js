@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import ShowMore from '../../components/ShowMore';
 import Link from 'next/link';
+import { driveTime } from '../../lib/driveHours';
 import CategoryMap from '../../components/CategoryMap';
 
 // Open Road Guide brand palette
@@ -207,7 +208,7 @@ function RouteCard({ route, color }) {
           <div style={{ ...styles.cardStat, borderLeft: `3px solid ${c}` }}>
             <div style={styles.cardStatLabel}>Drive</div>
             <div style={styles.cardStatValue}>
-              {route.estimated_drive_hours} hrs
+              {driveTime(route.estimated_drive_hours)}
             </div>
           </div>
         )}

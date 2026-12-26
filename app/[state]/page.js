@@ -4,6 +4,7 @@ import MapView from '../../components/MapView';
 import MapLegend from '../../components/MapLegend';
 import { notFound } from 'next/navigation';
 import { heroImage, hasHeroImage } from '../../lib/images';
+import { driveTime } from '../../lib/driveHours';
 import { shortName, highwayOrder } from '../../lib/along';
 import { TOWN_INDEX_MIN, isTownName } from '../../lib/town';
 import { getPageIntro, introStyles } from '../../lib/pageIntro';
@@ -515,7 +516,7 @@ function RouteCard({ route }) {
         {route.estimated_drive_hours && (
           <div style={{ ...styles.routeStat, borderLeft: `3px solid ${c}` }}>
             <div style={styles.routeStatLabel}>Drive</div>
-            <div style={styles.routeStatValue}>{route.estimated_drive_hours} hrs</div>
+            <div style={styles.routeStatValue}>{driveTime(route.estimated_drive_hours)}</div>
           </div>
         )}
         {seasons && (

@@ -6,6 +6,7 @@ import MapView from '../../../components/MapView';
 import { heroImage, hasHeroImage } from '../../../lib/images';
 import { snippet } from '../../../lib/plainText';
 import { hiddenPlaces, placeSlugsIn, placeRel } from '../../../lib/hiddenPlaces';
+import { driveTime } from '../../../lib/driveHours';
 import { planHref } from '../../../lib/trip';
 import MakeTripMine from '../../../components/MakeTripMine';
 import InArticleAd from '../../../components/InArticleAd';
@@ -452,7 +453,7 @@ export default async function RoutePage({ params }) {
             <div style={styles.stat}>
               <div style={styles.statLabel}>Drive Time</div>
               <div style={styles.statValue}>
-                {route.estimated_drive_hours} hours
+                {driveTime(route.estimated_drive_hours)}
               </div>
             </div>
           )}
