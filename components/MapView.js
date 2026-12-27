@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
+import MapBoundary from './MapBoundary';
+import { createMap } from '../lib/createMap';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getCategoryColor } from '../lib/categoryColors';
 import { BASEMAP_STYLE } from '../lib/basemap';
 
-export default function MapView({
+function MapViewInner({
   pois = [],
   historicalMarkers = [],
   routeLine = null,
@@ -32,7 +34,7 @@ export default function MapView({
   useEffect(() => {
     if (mapRef.current || !mapContainer.current) return;
 
-    const map = new maplibregl.Map({
+    const map = createMap({
       container: mapContainer.current,
       style: BASEMAP_STYLE,
       center: [-111.75, 39.32],
@@ -40,6 +42,7 @@ export default function MapView({
       interactive: interactive,
       attributionControl: true,
     });
+    if (!map) return;
 
     if (interactive) {
       map.addControl(new maplibregl.NavigationControl(), 'top-right');
@@ -307,5 +310,13 @@ export default function MapView({
         overflow: 'hidden',
       }}
     />
+  );
+}
+
+export default function MapView(props) {
+  return (
+    <MapBoundary>
+      <MapViewInner {...props} />
+    </MapBoundary>
   );
 }

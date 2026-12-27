@@ -12,6 +12,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import maplibregl from 'maplibre-gl';
+import MapBoundary from './MapBoundary';
+import { createMap } from '../lib/createMap';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { BASEMAP_STYLE } from '../lib/basemap';
 
@@ -171,7 +173,7 @@ function regionPieces(regions) {
   });
 }
 
-export default function CategoryMap({
+function CategoryMapInner({
   mode,
   routes = [],
   regions = [],
@@ -190,13 +192,14 @@ export default function CategoryMap({
   useEffect(() => {
     if (mapRef.current || !containerRef.current) return;
 
-    const map = new maplibregl.Map({
+    const map = createMap({
       container: containerRef.current,
       style: BASEMAP_STYLE,
       center: [-111.6, 39.35],
       zoom: 5.6,
       attributionControl: true,
     });
+    if (!map) return;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => setLoaded(true));
     mapRef.current = map;
@@ -541,5 +544,13 @@ export default function CategoryMap({
         border: '1px solid #ececec',
       }}
     />
+  );
+}
+
+export default function CategoryMap(props) {
+  return (
+    <MapBoundary>
+      <CategoryMapInner {...props} />
+    </MapBoundary>
   );
 }

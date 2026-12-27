@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import maplibregl from 'maplibre-gl';
+import { createMap } from '../../lib/createMap';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getCategoryColor, getCategoryEmoji } from '../../lib/categoryColors';
 import { thumbImage, hasThumbImage } from '../../lib/images';
@@ -94,13 +95,14 @@ export default function MapPage() {
   // Init map once.
   useEffect(() => {
     if (mapRef.current || !mapContainer.current) return;
-    const map = new maplibregl.Map({
+    const map = createMap({
       container: mapContainer.current,
       style: BASEMAP_STYLE,
       center: [-111.55, 39.3],
       zoom: 5.7,
       attributionControl: true,
     });
+    if (!map) return;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('load', () => setMapLoaded(true));
     mapRef.current = map;

@@ -23,6 +23,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import maplibregl from 'maplibre-gl';
+import MapBoundary from './MapBoundary';
+import { createMap } from '../lib/createMap';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { BASEMAP_STYLE } from '../lib/basemap';
 
@@ -152,7 +154,7 @@ function slicedByDay(line, cum, bands, t) {
 
 // ---------- component ----------
 
-export default function ItineraryDriveMap({
+function ItineraryDriveMapInner({
   routeLine = null,
   days = [],
   stops = [],
@@ -238,7 +240,7 @@ export default function ItineraryDriveMap({
   useEffect(() => {
     if (!model || mapRef.current || !mapContainer.current) return;
 
-    const map = new maplibregl.Map({
+    const map = createMap({
       container: mapContainer.current,
       style: BASEMAP_STYLE,
       center: routeLine[Math.floor(routeLine.length / 2)],
@@ -246,6 +248,7 @@ export default function ItineraryDriveMap({
       interactive: true,
       attributionControl: true,
     });
+    if (!map) return;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
     map.on('load', () => {
@@ -704,3 +707,11 @@ const ui = {
     marginTop: '0.1rem',
   },
 };
+
+export default function ItineraryDriveMap(props) {
+  return (
+    <MapBoundary>
+      <ItineraryDriveMapInner {...props} />
+    </MapBoundary>
+  );
+}
