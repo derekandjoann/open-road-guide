@@ -145,7 +145,11 @@ export default async function sitemap() {
     nationalListed(h, guided.has(`${h}/`))
   );
 
-  // Town pages with at least TOWN_INDEX_MIN stops (same rule as their metadata).
+  // Town pages with a written guide, plus the listed ones with at least
+  // TOWN_INDEX_MIN stops (same rule as their metadata).
+  const { data: townGuides, error: townGuideError } = await supabase.from('page_intros').select('slug').eq('kind', 'town').limit(1000);
+  if (townGuideError) console.error('sitemap: failed to load town guides:', townGuideError.message || townGuideError);
+  const guidedTowns = new Set((townGuides || []).map((r) => r.slug));
   let towns = [];
   for (let attempt = 0; attempt < 3 && towns.length === 0; attempt++) {
     const { data, error } = await supabase.rpc('town_directory');
@@ -154,7 +158,12 @@ export default async function sitemap() {
       if (attempt === 2) throw new DbUnavailableError('sitemap towns', error);
       continue;
     }
-    towns = (Array.isArray(data) ? data : []).filter((t) => t.places + t.told >= TOWN_INDEX_MIN && isTownName(t.town) && townListed(t.state_slug, t.town_slug));
+    towns = (Array.isArray(data) ? data : []).filter(
+      (t) =>
+        isTownName(t.town) &&
+        (guidedTowns.has(`${t.state_slug}/${t.town_slug}`) ||
+          (t.places + t.told >= TOWN_INDEX_MIN && townListed(t.state_slug, t.town_slug)))
+    );
     if (!data || data.length === 0) break;
   }
 

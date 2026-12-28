@@ -56,7 +56,8 @@ export async function generateMetadata({ params }) {
   const written = await getPageIntro('town', `${state}/${town}`);
   const title = written?.title || `${d.town}, ${d.state}: Places and Historical Markers | Open Road Guide`;
   const description = written?.meta_description || lede(d);
-  const indexable = d.places.length + d.markers.length >= TOWN_INDEX_MIN && townListed(state, town);
+  // A town with a written guide is listed however few stops it has.
+  const indexable = Boolean(written?.body) || (d.places.length + d.markers.length >= TOWN_INDEX_MIN && townListed(state, town));
   return {
     title: { absolute: title },
     description,
