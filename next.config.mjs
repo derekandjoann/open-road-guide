@@ -13,6 +13,11 @@ const nextConfig = {
       },
       // Repeat pages joined to the live page (Dec 27, 2026).
       {
+        source: '/poi/union-county-state-park',
+        destination: '/poi/union-grove-state-park',
+        permanent: true,
+      },
+      {
         source: '/poi/hobcaw-barony-south-carolina',
         destination: '/poi/hobcaw-barony',
         permanent: true,
